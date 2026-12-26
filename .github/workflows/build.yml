@@ -30,10 +30,14 @@ jobs:
       run: |
         cd src
         git apply --ignore-whitespace ../mod/bomber.patch
-        cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Release -DCONSOLE=OFF -DBUILD_STATIC=ON -DPVZ_DEBUG=ON
-        cmake --build build
         mkdir dist
-        cp build/pvz-portable.exe dist/PvZ_bomber_TEST.exe
+        FLAGS="-G Ninja -DCMAKE_BUILD_TYPE=Release -DCONSOLE=OFF -DBUILD_STATIC=ON"
+        cmake $FLAGS -B build-dev -DPVZ_DEBUG=ON
+        cmake --build build-dev
+        cp build-dev/pvz-portable.exe dist/PvZ_DEV.exe
+        cmake $FLAGS -B build-classic -DPVZ_DEBUG=OFF
+        cmake --build build-classic
+        cp build-classic/pvz-portable.exe dist/PvZ_CLASSIC.exe
         cp -r ../mod/mods dist/
     - uses: actions/upload-artifact@v7
       with:
