@@ -1,0 +1,41 @@
+name: Build bomber
+on: [push, workflow_dispatch]
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        path: mod
+    - uses: actions/checkout@v6
+      with:
+        repository: wszqkzqk/PvZ-Portable
+        ref: b6c5a62460d20e1d0a7bce9e5a356cde8b0f2375
+        path: src
+    - uses: msys2/setup-msys2@v2
+      with:
+        msystem: UCRT64
+        update: true
+        install: >-
+          base-devel git
+          mingw-w64-ucrt-x86_64-cmake
+          mingw-w64-ucrt-x86_64-gcc
+          mingw-w64-ucrt-x86_64-libjpeg-turbo
+          mingw-w64-ucrt-x86_64-libopenmpt
+          mingw-w64-ucrt-x86_64-libpng
+          mingw-w64-ucrt-x86_64-ninja
+          mingw-w64-ucrt-x86_64-sdl3
+          mingw-w64-ucrt-x86_64-sdl3-mixer
+    - shell: msys2 {0}
+      run: |
+        cd src
+        git apply --ignore-whitespace ../mod/bomber.patch
+        cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Release -DCONSOLE=OFF -DBUILD_STATIC=ON -DPVZ_DEBUG=ON
+        cmake --build build
+        mkdir dist
+        cp build/pvz-portable.exe dist/PvZ_bomber_TEST.exe
+        cp -r ../mod/mods dist/
+    - uses: actions/upload-artifact@v7
+      with:
+        name: PvZ_bomber
+        path: src/dist/
