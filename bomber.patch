@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index c5b80aa..ffb64b4 100644
+index 10c8995..7cbbc7b 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -175,6 +175,20 @@ if (LOW_MEMORY)
@@ -46,7 +46,7 @@ index 6fc2d07..83b63b4 100644
  	ZOMBIE_CACHED_POLEVAULTER_WITH_POLE,
  	NUM_CACHED_ZOMBIE_TYPES
 diff --git a/src/Lawn/Board.cpp b/src/Lawn/Board.cpp
-index 8096bdc..294dd94 100644
+index 8096bdc..753ff9e 100644
 --- a/src/Lawn/Board.cpp
 +++ b/src/Lawn/Board.cpp
 @@ -25,7 +25,10 @@
@@ -258,7 +258,19 @@ index 8096bdc..294dd94 100644
  	else if(theChar == 'j')
  	{
  		AddZombie(ZombieType::ZOMBIE_JACK_IN_THE_BOX, Zombie::ZOMBIE_WAVE_DEBUG);
-@@ -9231,6 +9289,8 @@ void Board::DropLootPiece(int thePosX, int thePosY, int theDropFactor)
+@@ -8639,6 +8697,11 @@ bool Board::HasConveyorBeltSeedBank()
+ 
+ int Board::GetNumSeedsInBank()
+ {
++	// the polygon always has a full page, whatever the player has unlocked
++	if (Poly::Active())
++	{
++		return Poly::SLOTS;
++	}
+ 	if (mApp->IsScaryPotterLevel())
+ 	{
+ 		return 1;
+@@ -9231,6 +9294,8 @@ void Board::DropLootPiece(int thePosX, int thePosY, int theDropFactor)
  
  bool Board::CanDropLoot()
  {
@@ -267,7 +279,7 @@ index 8096bdc..294dd94 100644
  	return !mCutScene->ShouldRunUpsellBoard() && (!mApp->IsFirstTimeAdventureMode() || mLevel >= 11);
  }
  
-@@ -9453,6 +9513,8 @@ bool Board::PlantUsesAcceleratedPricing(SeedType theSeedType)
+@@ -9453,6 +9518,8 @@ bool Board::PlantUsesAcceleratedPricing(SeedType theSeedType)
  
  int Board::GetCurrentPlantCost(SeedType theSeedType, SeedType theImitaterType)
  {
@@ -276,7 +288,7 @@ index 8096bdc..294dd94 100644
  	int aCost = Plant::GetCost(theSeedType, theImitaterType);
  	if (PlantUsesAcceleratedPricing(theSeedType))
  	{
-@@ -9575,3 +9637,8 @@ bool Board::IsZombieTypeSpawnedOnly(ZombieType theZombieType)
+@@ -9575,3 +9642,8 @@ bool Board::IsZombieTypeSpawnedOnly(ZombieType theZombieType)
  {
  	return (theZombieType == ZombieType::ZOMBIE_BACKUP_DANCER || theZombieType == ZombieType::ZOMBIE_BOBSLED || theZombieType == ZombieType::ZOMBIE_IMP);
  }
@@ -3857,10 +3869,10 @@ index 0000000..57f98fa
 +#endif
 diff --git a/src/Lawn/Polygon.cpp b/src/Lawn/Polygon.cpp
 new file mode 100644
-index 0000000..91f85de
+index 0000000..b5db4dc
 --- /dev/null
 +++ b/src/Lawn/Polygon.cpp
-@@ -0,0 +1,371 @@
+@@ -0,0 +1,368 @@
 +#include <algorithm>
 +#include <format>
 +#include <string>
@@ -3892,7 +3904,7 @@ index 0000000..91f85de
 +
 +namespace
 +{
-+constexpr int SLOTS = 8;
++using Poly::SLOTS;
 +constexpr int BUTTON_X = 604, BUTTON_Y = 44, BUTTON_H = 22;
 +
 +struct Button { int x, y, w; };
@@ -4107,10 +4119,7 @@ index 0000000..91f85de
 +	theBoard->mShowShovel = true;
 +	theBoard->mMenuButton->mBtnNoDraw = false;
 +	theBoard->mSeedBank->mCutSceneDarken = 255;
-+	theBoard->mSeedBank->mNumPackets = SLOTS;
-+	theBoard->mSeedBank->UpdateWidth();
-+	for (int i = 0; i < SLOTS; i++)
-+		theBoard->mSeedBank->mSeedPackets[i].mX = theBoard->GetSeedPacketPositionX(i);
++	theBoard->mSeedBank->UpdateWidth();   // takes the slot count from GetNumSeedsInBank
 +	theBoard->mSeedBank->Move(SEED_BANK_OFFSET_X_END, 0);
 +	for (int i = SLOTS; i < SEEDBANK_MAX; i++)
 +		theBoard->mSeedBank->mSeedPackets[i].mPacketType = SeedType::SEED_NONE;
@@ -4234,10 +4243,10 @@ index 0000000..91f85de
 +}
 diff --git a/src/Lawn/Polygon.h b/src/Lawn/Polygon.h
 new file mode 100644
-index 0000000..20a4884
+index 0000000..497e738
 --- /dev/null
 +++ b/src/Lawn/Polygon.h
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,25 @@
 +// Polygon: an empty lawn to try plants and zombies on. Opened from the second page of the puzzle screen.
 +#ifndef __POLYGON_H__
 +#define __POLYGON_H__
@@ -4249,6 +4258,7 @@ index 0000000..20a4884
 +namespace Poly
 +{
 +	constexpr int MAPS = 6;
++	constexpr int SLOTS = 8;   // packets in the seed bank
 +	bool	Active();
 +	int		Background();   // BackgroundType of the chosen map
 +	int		Level();        // adventure level number used to set the lawn up
