@@ -1,8 +1,8 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 10c8995..7cbbc7b 100644
+index c5b80aa..ffb64b4 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -175,6 +175,20 @@ if (LOW_MEMORY)
+@@ -175,6 +175,28 @@ if (LOW_MEMORY)
  	target_compile_definitions(pvz-portable PRIVATE PVZP_LOW_MEMORY)
  endif()
  
@@ -19,6 +19,14 @@ index 10c8995..7cbbc7b 100644
 +endforeach()
 +file(WRITE "${CMAKE_BINARY_DIR}/lua_include/lua.hpp" "extern \"C\" {\n#include \"lua.h\"\n#include \"lualib.h\"\n#include \"lauxlib.h\"\n}\n")
 +target_link_libraries(pvz-portable PRIVATE modlua)
++
++# Duck tubes for all zombies (edits src/Lawn/Zombie.cpp and Zombie.h once)
++find_package(Python3 REQUIRED COMPONENTS Interpreter)
++execute_process(COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/duck_all_zombies.py"
++	WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" RESULT_VARIABLE DUCK_RESULT)
++if(NOT DUCK_RESULT EQUAL 0)
++	message(FATAL_ERROR "duck_all_zombies.py failed")
++endif()
 +
  target_link_libraries(pvz-portable PRIVATE
  	${PVZP_SDL3_TARGET}
@@ -46,7 +54,7 @@ index 6fc2d07..83b63b4 100644
  	ZOMBIE_CACHED_POLEVAULTER_WITH_POLE,
  	NUM_CACHED_ZOMBIE_TYPES
 diff --git a/src/Lawn/Board.cpp b/src/Lawn/Board.cpp
-index 8096bdc..753ff9e 100644
+index 8096bdc..294dd94 100644
 --- a/src/Lawn/Board.cpp
 +++ b/src/Lawn/Board.cpp
 @@ -25,7 +25,10 @@
@@ -258,19 +266,7 @@ index 8096bdc..753ff9e 100644
  	else if(theChar == 'j')
  	{
  		AddZombie(ZombieType::ZOMBIE_JACK_IN_THE_BOX, Zombie::ZOMBIE_WAVE_DEBUG);
-@@ -8639,6 +8697,11 @@ bool Board::HasConveyorBeltSeedBank()
- 
- int Board::GetNumSeedsInBank()
- {
-+	// the polygon always has a full page, whatever the player has unlocked
-+	if (Poly::Active())
-+	{
-+		return Poly::SLOTS;
-+	}
- 	if (mApp->IsScaryPotterLevel())
- 	{
- 		return 1;
-@@ -9231,6 +9294,8 @@ void Board::DropLootPiece(int thePosX, int thePosY, int theDropFactor)
+@@ -9231,6 +9289,8 @@ void Board::DropLootPiece(int thePosX, int thePosY, int theDropFactor)
  
  bool Board::CanDropLoot()
  {
@@ -279,7 +275,7 @@ index 8096bdc..753ff9e 100644
  	return !mCutScene->ShouldRunUpsellBoard() && (!mApp->IsFirstTimeAdventureMode() || mLevel >= 11);
  }
  
-@@ -9453,6 +9518,8 @@ bool Board::PlantUsesAcceleratedPricing(SeedType theSeedType)
+@@ -9453,6 +9513,8 @@ bool Board::PlantUsesAcceleratedPricing(SeedType theSeedType)
  
  int Board::GetCurrentPlantCost(SeedType theSeedType, SeedType theImitaterType)
  {
@@ -288,7 +284,7 @@ index 8096bdc..753ff9e 100644
  	int aCost = Plant::GetCost(theSeedType, theImitaterType);
  	if (PlantUsesAcceleratedPricing(theSeedType))
  	{
-@@ -9575,3 +9642,8 @@ bool Board::IsZombieTypeSpawnedOnly(ZombieType theZombieType)
+@@ -9575,3 +9637,8 @@ bool Board::IsZombieTypeSpawnedOnly(ZombieType theZombieType)
  {
  	return (theZombieType == ZombieType::ZOMBIE_BACKUP_DANCER || theZombieType == ZombieType::ZOMBIE_BOBSLED || theZombieType == ZombieType::ZOMBIE_IMP);
  }
@@ -3869,10 +3865,10 @@ index 0000000..57f98fa
 +#endif
 diff --git a/src/Lawn/Polygon.cpp b/src/Lawn/Polygon.cpp
 new file mode 100644
-index 0000000..b5db4dc
+index 0000000..91f85de
 --- /dev/null
 +++ b/src/Lawn/Polygon.cpp
-@@ -0,0 +1,368 @@
+@@ -0,0 +1,371 @@
 +#include <algorithm>
 +#include <format>
 +#include <string>
@@ -3904,7 +3900,7 @@ index 0000000..b5db4dc
 +
 +namespace
 +{
-+using Poly::SLOTS;
++constexpr int SLOTS = 8;
 +constexpr int BUTTON_X = 604, BUTTON_Y = 44, BUTTON_H = 22;
 +
 +struct Button { int x, y, w; };
@@ -4119,7 +4115,10 @@ index 0000000..b5db4dc
 +	theBoard->mShowShovel = true;
 +	theBoard->mMenuButton->mBtnNoDraw = false;
 +	theBoard->mSeedBank->mCutSceneDarken = 255;
-+	theBoard->mSeedBank->UpdateWidth();   // takes the slot count from GetNumSeedsInBank
++	theBoard->mSeedBank->mNumPackets = SLOTS;
++	theBoard->mSeedBank->UpdateWidth();
++	for (int i = 0; i < SLOTS; i++)
++		theBoard->mSeedBank->mSeedPackets[i].mX = theBoard->GetSeedPacketPositionX(i);
 +	theBoard->mSeedBank->Move(SEED_BANK_OFFSET_X_END, 0);
 +	for (int i = SLOTS; i < SEEDBANK_MAX; i++)
 +		theBoard->mSeedBank->mSeedPackets[i].mPacketType = SeedType::SEED_NONE;
@@ -4243,10 +4242,10 @@ index 0000000..b5db4dc
 +}
 diff --git a/src/Lawn/Polygon.h b/src/Lawn/Polygon.h
 new file mode 100644
-index 0000000..497e738
+index 0000000..20a4884
 --- /dev/null
 +++ b/src/Lawn/Polygon.h
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,24 @@
 +// Polygon: an empty lawn to try plants and zombies on. Opened from the second page of the puzzle screen.
 +#ifndef __POLYGON_H__
 +#define __POLYGON_H__
@@ -4258,7 +4257,6 @@ index 0000000..497e738
 +namespace Poly
 +{
 +	constexpr int MAPS = 6;
-+	constexpr int SLOTS = 8;   // packets in the seed bank
 +	bool	Active();
 +	int		Background();   // BackgroundType of the chosen map
 +	int		Level();        // adventure level number used to set the lawn up
@@ -5568,3 +5566,142 @@ index 0bb3b6e..9c8e986 100644
  	return IsAdventureMode() && !HasFinishedAdventure();
  }
  
+diff --git a/duck_all_zombies.py b/duck_all_zombies.py
+new file mode 100644
+--- /dev/null
++++ b/duck_all_zombies.py
+@@ -0,0 +1,134 @@
++#!/usr/bin/env python3
++"""Duck tubes for all zombies. Run by CMake at configure time."""
++import re, sys
++from pathlib import Path
++
++CPP, HDR = Path("src/Lawn/Zombie.cpp"), Path("src/Lawn/Zombie.h")
++
++def load(p):
++    raw = p.read_bytes().decode("utf-8", "surrogateescape")
++    return raw.replace("\r\n", "\n"), "\r\n" if "\r\n" in raw else "\n"
++
++def save(p, text, nl):
++    p.write_bytes(text.replace("\n", nl).encode("utf-8", "surrogateescape"))
++
++def insert(text, anchor, new, before=True):
++    if text.count(anchor) != 1:
++        sys.exit(f"Anchor not found (matches: {text.count(anchor)}), nothing changed:\n{anchor}")
++    return text.replace(anchor, new + anchor if before else anchor + new)
++
++cpp, cpp_nl = load(CPP)
++hdr, hdr_nl = load(HDR)
++if "DrawDuckTube" in cpp:
++    sys.exit(0)
++if not re.search(r"bool\s+Zombie::ZombieTypeCanGoInPool\s*\(", cpp):
++    sys.exit("Zombie::ZombieTypeCanGoInPool not found, nothing changed.")
++
++# Native swimmers keep the old list; everyone else walks on the water surface.
++cpp = cpp.replace("ZombieTypeCanGoInPool(", "ZombieTypeSwimsNatively(")
++
++CODE = r'''// ---- duck tube for all zombies ----
++// half: 0 = back part (behind the body), 1 = front part
++static Sexy::Image* DuckTubeImage(int theHalf)
++{
++	static std::unique_ptr<Sexy::MemoryImage> s[2];
++	if (!s[theHalf])
++	{
++		constexpr int W = 100, H = 64;
++		auto aImage = std::make_unique<Sexy::MemoryImage>();
++		aImage->mBits = std::make_unique<uint32_t[]>(W * H + 1);
++		aImage->mWidth = W;
++		aImage->mHeight = H;
++		aImage->mHasTrans = true;
++		aImage->mHasAlpha = true;
++		aImage->mBits[W * H] = Sexy::MEMORYCHECK_ID;
++		auto In = [](float x, float y, float cx, float cy, float rx, float ry)
++		{
++			const float dx = (x - cx) / rx, dy = (y - cy) / ry;
++			return dx * dx + dy * dy <= 1.0f;
++		};
++		for (int y = 0; y < H; y++)
++		{
++			for (int x = 0; x < W; x++)
++			{
++				uint32_t c = 0;
++				const bool aFront = y >= 42;
++				if (In(x, y, 54, 42, 44, 20) && !In(x, y, 54, 40, 25, 8) && aFront == (theHalf == 1))
++					c = In(x, y, 54, 40, 40, 16) ? 0xFFFFD727 : 0xFFD99A0B;
++				if (theHalf == 1)
++				{
++					if (In(x, y, 18, 24, 14, 13))
++						c = 0xFFFFD727;
++					if (In(x, y, 7, 28, 7, 4))
++						c = 0xFFF27D16;
++					if (In(x, y, 15, 20, 2.5f, 3))
++						c = 0xFF1A1A1A;
++				}
++				aImage->mBits[y * W + x] = c;
++			}
++		}
++		s[theHalf] = std::move(aImage);
++	}
++	return s[theHalf].get();
++}
++
++bool Zombie::ZombieTypeCanGoInPool(ZombieType theZombieType)
++{
++	return theZombieType != ZombieType::ZOMBIE_BOSS;
++}
++
++void Zombie::DrawDuckTube(Sexy::Graphics* g, float theX, float theY, int theHalf)
++{
++	if (!mBoard || !IsOnBoard() || mBoard->mPlantRow[mRow] != PlantRowType::PLANTROW_POOL || IsDeadOrDying())
++		return;
++	if (ZombieTypeSwimsNatively(mZombieType) || mZombieType == ZombieType::ZOMBIE_BOSS)
++		return;
++	// these already have the built-in tube of the plain zombie skeleton
++	switch (mZombieType)
++	{
++	case ZombieType::ZOMBIE_DUCKY_TUBE:
++	case ZombieType::ZOMBIE_DOOR:
++	case ZombieType::ZOMBIE_TRASHCAN:
++	case ZombieType::ZOMBIE_PEA_HEAD:
++	case ZombieType::ZOMBIE_WALLNUT_HEAD:
++	case ZombieType::ZOMBIE_JALAPENO_HEAD:
++	case ZombieType::ZOMBIE_GATLING_HEAD:
++	case ZombieType::ZOMBIE_SQUASH_HEAD:
++	case ZombieType::ZOMBIE_TALLNUT_HEAD:
++		return;
++	default:
++		break;
++	}
++	const bool aBig = mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR ||
++		mZombieType == ZombieType::ZOMBIE_ZAMBONI || mZombieType == ZombieType::ZOMBIE_CATAPULT;
++	const float aScale = (aBig ? 1.6f : 1.0f) * mScaleZombie;
++	const int w = static_cast<int>(100 * aScale), h = static_cast<int>(64 * aScale);
++	g->DrawImage(DuckTubeImage(theHalf), Sexy::Rect(static_cast<int>(theX) - w / 2, static_cast<int>(theY) - h / 2, w, h),
++		Sexy::Rect(0, 0, 100, 64));
++}
++
++'''
++
++cpp = insert(cpp, "void Zombie::Draw(Graphics* g)\n", CODE)
++
++X, Y = "aDrawPos.mImageOffsetX + 65.0f", "aDrawPos.mImageOffsetY + aDrawPos.mBodyY + 100.0f"
++cpp = insert(cpp, "\tif (mIceTrapCounter > 0)\n\t{\n\t\tDrawIceTrap(g, aDrawPos, false);",
++             f"\tDrawDuckTube(g, {X}, {Y}, 0);\n\n")
++cpp = insert(cpp, "\tif (mZombieType == ZombieType::ZOMBIE_GIFT && mHasHead && !IsDeadOrDying())\n\t{\n\t\tfloat aBowX",
++             f"\tDrawDuckTube(g, {X}, {Y}, 1);\n")
++
++line = "\tg->DrawImage(aImage, static_cast<int>(aDrawPos.mImageOffsetX) - 30, static_cast<int>(aDrawPos.mImageOffsetY + aDrawPos.mBodyY) - 25);\n"
++cpp = insert(cpp, line, f"\tDrawDuckTube(g, {X}, {Y}, 0);\n")
++cpp = insert(cpp, line, f"\tDrawDuckTube(g, {X}, {Y}, 1);\n", before=False)
++
++for inc in ("<cmath>", "<memory>", '"graphics/MemoryImage.h"'):
++    if f"#include {inc}\n" not in cpp:
++        cpp = insert(cpp, "#include <format>\n", f"#include {inc}\n", before=False)
++
++hdr = insert(hdr, "\tstatic constexpr int            GIFT_CHARGE_TIME = 150;\n",
++             "\tstatic bool                     ZombieTypeSwimsNatively(ZombieType theZombieType);\n"
++             "\tvoid                            DrawDuckTube(Sexy::Graphics* g, float theX, float theY, int theHalf);\n")
++
++save(CPP, cpp, cpp_nl)
++save(HDR, hdr, hdr_nl)
++print("Duck tubes added.")
