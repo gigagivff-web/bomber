@@ -5191,7 +5191,7 @@ index 080a284..6004cb5 100644
  	Color aExtraAdditiveColor = Color::Black;
  	bool aEnableExtraAdditiveDraw = false;
  	if (mZombiePhase == ZombiePhase::PHASE_ZOMBIE_BURNED)
-@@ -6294,6 +6558,138 @@ void Zombie::DrawButter(Graphics* g, const ZombieDrawPosition& theDrawPos)
+@@ -6294,6 +6558,137 @@ void Zombie::DrawButter(Graphics* g, const ZombieDrawPosition& theDrawPos)
  	PvzpDrawImageScaledF(g, IMAGE_REANIM_CORNPULT_BUTTER_SPLAT, aOffsetX, aOffsetY, aScale, aScale);
  }
  
@@ -5308,7 +5308,6 @@ index 080a284..6004cb5 100644
 +	{
 +	case ZombieType::ZOMBIE_DUCKY_TUBE:
 +	case ZombieType::ZOMBIE_DOOR:
-+	case ZombieType::ZOMBIE_TRASHCAN:
 +	case ZombieType::ZOMBIE_PEA_HEAD:
 +	case ZombieType::ZOMBIE_WALLNUT_HEAD:
 +	case ZombieType::ZOMBIE_JALAPENO_HEAD:
@@ -5330,7 +5329,7 @@ index 080a284..6004cb5 100644
  void Zombie::Draw(Graphics* g)
  {
  	if (mZombieHeight == ZombieHeight::HEIGHT_GETTING_BUNGEE_DROPPED)
-@@ -6305,6 +6701,38 @@ void Zombie::Draw(Graphics* g)
+@@ -6305,6 +6700,38 @@ void Zombie::Draw(Graphics* g)
  	if (mApp->mGameScene == GameScenes::SCENE_ZOMBIES_WON && !SetupDrawZombieWon(g))
  		return;
  
@@ -5369,7 +5368,7 @@ index 080a284..6004cb5 100644
  	if (mIceTrapCounter > 0)
  	{
  		DrawIceTrap(g, aDrawPos, false);
-@@ -6324,6 +6752,28 @@ void Zombie::Draw(Graphics* g)
+@@ -6324,6 +6751,28 @@ void Zombie::Draw(Graphics* g)
  	{
  		DrawIceTrap(g, aDrawPos, true);
  	}
@@ -5398,7 +5397,7 @@ index 080a284..6004cb5 100644
  	if (mButteredCounter > 0)
  	{
  		DrawButter(g, aDrawPos);
-@@ -6639,6 +7089,9 @@ void Zombie::SetAnimRate(float theAnimRate)
+@@ -6639,6 +7088,9 @@ void Zombie::SetAnimRate(float theAnimRate)
  
  void Zombie::ApplyAnimRate(float theAnimRate)
  {
@@ -5408,7 +5407,7 @@ index 080a284..6004cb5 100644
  	Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
  	if (aBodyReanim)
  	{
-@@ -6770,7 +7223,7 @@ void Zombie::StartWalkAnim(int theBlendTime)
+@@ -6770,7 +7222,7 @@ void Zombie::StartWalkAnim(int theBlendTime)
  	{
  		PlayZombieReanim("anim_swim", ReanimLoopType::REANIM_LOOP, theBlendTime, 0.0f);
  	}
@@ -5417,7 +5416,7 @@ index 080a284..6004cb5 100644
  	{
  		PlayZombieReanim("anim_dance", ReanimLoopType::REANIM_LOOP, theBlendTime, 0.0f);
  	}
-@@ -6823,6 +7276,12 @@ void Zombie::StopEating()
+@@ -6823,6 +7275,12 @@ void Zombie::StopEating()
  
  void Zombie::CheckIfPreyCaught()
  {
@@ -5430,7 +5429,7 @@ index 080a284..6004cb5 100644
  	if (mZombieType == ZombieType::ZOMBIE_BUNGEE ||
  		mZombieType == ZombieType::ZOMBIE_GARGANTUAR ||
  		mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR ||
-@@ -7103,7 +7562,7 @@ void Zombie::EatPlant(Plant* thePlant)
+@@ -7103,7 +7561,7 @@ void Zombie::EatPlant(Plant* thePlant)
  		}
  	}
  
@@ -5439,7 +5438,7 @@ index 080a284..6004cb5 100644
  	thePlant->mRecentlyEatenCountdown = 50;
  	if (mApp->IsIZombieLevel() && mJustGotShotCounter < -500)
  	{
-@@ -7143,6 +7602,8 @@ void Zombie::EatZombie(Zombie* theZombie)
+@@ -7143,6 +7601,8 @@ void Zombie::EatZombie(Zombie* theZombie)
  
  bool Zombie::TrySpawnLevelAward()
  {
@@ -5448,7 +5447,7 @@ index 080a284..6004cb5 100644
  	if (!IsOnBoard() || mBoard->HasLevelAwardDropped() || mBoard->mLevelComplete || mDroppedLoot)
  	{
  		return false;
-@@ -7283,6 +7744,8 @@ bool Zombie::TrySpawnLevelAward()
+@@ -7283,6 +7743,8 @@ bool Zombie::TrySpawnLevelAward()
  
  void Zombie::DropLoot()
  {
@@ -5457,7 +5456,7 @@ index 080a284..6004cb5 100644
  	if (!IsOnBoard())
  		return;
  
-@@ -7425,6 +7888,11 @@ void Zombie::BungeeDie()
+@@ -7425,6 +7887,11 @@ void Zombie::BungeeDie()
  
  void Zombie::DieNoLoot()
  {
@@ -5469,7 +5468,7 @@ index 080a284..6004cb5 100644
  	StopZombieSound();
  	AttachmentDie(mAttachmentID);
  	mApp->RemoveReanimation(mBodyReanimID);
-@@ -7474,6 +7942,11 @@ void Zombie::StartZombieSound()
+@@ -7474,6 +7941,11 @@ void Zombie::StartZombieSound()
  		mApp->PlayFoley(FoleyType::FOLEY_JACKINTHEBOX);
  		mPlayingSong = true;
  	}
@@ -5481,7 +5480,7 @@ index 080a284..6004cb5 100644
  	else if (mZombiePhase == ZombiePhase::PHASE_DIGGER_TUNNELING)
  	{
  		mApp->PlayFoley(FoleyType::FOLEY_DIGGER);
-@@ -7512,7 +7985,7 @@ void Zombie::StopZombieSound()
+@@ -7512,7 +7984,7 @@ void Zombie::StopZombieSound()
  	{
  		mPlayingSong = false;
  
@@ -5490,7 +5489,7 @@ index 080a284..6004cb5 100644
  		{
  			mApp->mSoundSystem->StopFoley(FoleyType::FOLEY_JACKINTHEBOX);
  		}
-@@ -7976,7 +8449,8 @@ void Zombie::TakeBodyDamage(int theDamage, unsigned int theDamageFlags)
+@@ -7976,7 +8448,8 @@ void Zombie::TakeBodyDamage(int theDamage, unsigned int theDamageFlags)
  
  void Zombie::TakeDamage(int theDamage, unsigned int theDamageFlags)
  {
@@ -5500,7 +5499,7 @@ index 080a284..6004cb5 100644
  		return;
  
  	int aDamageRemaining = theDamage;
-@@ -8076,6 +8550,7 @@ bool Zombie::CanBeFrozen()
+@@ -8076,6 +8549,7 @@ bool Zombie::CanBeFrozen()
  		mZombiePhase == ZombiePhase::PHASE_IMP_LANDING ||
  		mZombiePhase == ZombiePhase::PHASE_BOBSLED_CRASHING ||
  		mZombiePhase == ZombiePhase::PHASE_JACK_IN_THE_BOX_POPPING ||
@@ -5508,7 +5507,7 @@ index 080a284..6004cb5 100644
  		mZombiePhase == ZombiePhase::PHASE_SQUASH_RISING ||
  		mZombiePhase == ZombiePhase::PHASE_SQUASH_FALLING ||
  		mZombiePhase == ZombiePhase::PHASE_SQUASH_DONE_FALLING ||
-@@ -9161,6 +9636,7 @@ void Zombie::UpdateDeath()
+@@ -9161,6 +9635,7 @@ void Zombie::UpdateDeath()
  			break;
  
  		case ZombieType::ZOMBIE_JACK_IN_THE_BOX:
