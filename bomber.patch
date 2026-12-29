@@ -2,7 +2,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
 index c5b80aa..ffb64b4 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -175,6 +175,28 @@ if (LOW_MEMORY)
+@@ -175,6 +175,20 @@ if (LOW_MEMORY)
  	target_compile_definitions(pvz-portable PRIVATE PVZP_LOW_MEMORY)
  endif()
  
@@ -19,14 +19,6 @@ index c5b80aa..ffb64b4 100644
 +endforeach()
 +file(WRITE "${CMAKE_BINARY_DIR}/lua_include/lua.hpp" "extern \"C\" {\n#include \"lua.h\"\n#include \"lualib.h\"\n#include \"lauxlib.h\"\n}\n")
 +target_link_libraries(pvz-portable PRIVATE modlua)
-+
-+# Duck tubes for all zombies (edits src/Lawn/Zombie.cpp and Zombie.h once)
-+find_package(Python3 REQUIRED COMPONENTS Interpreter)
-+execute_process(COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/duck_all_zombies.py"
-+	WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" RESULT_VARIABLE DUCK_RESULT)
-+if(NOT DUCK_RESULT EQUAL 0)
-+	message(FATAL_ERROR "duck_all_zombies.py failed")
-+endif()
 +
  target_link_libraries(pvz-portable PRIVATE
  	${PVZP_SDL3_TARGET}
@@ -4797,16 +4789,22 @@ index 080a284..6004cb5 100644
  #include "Cutscene.h"
  #include "GridItem.h"
  #include "LawnMower.h"
-@@ -48,6 +52,8 @@
+@@ -48,6 +52,14 @@
  #include <iterator>
  #include "graphics/Graphics.h"
++#include <cmath>
++#include <memory>
++#include "graphics/MemoryImage.h"
++
++// the original pool list in this file is now ZombieTypeSwimsNatively
++#define ZombieTypeCanGoInPool ZombieTypeSwimsNatively
  
 +static constexpr int BOMBER_FUSE_TIME = 220;
 +
  constexpr const int ZOMBIE_START_RANDOM_OFFSET = 40;
  constexpr const int BUNGEE_ZOMBIE_HEIGHT = 3000;
  constexpr const int RENDER_GROUP_SHIELD = 1;
-@@ -114,6 +120,7 @@ constinit const ZombieDefinition gZombieDefs[NUM_ZOMBIE_TYPES] = {
+@@ -114,6 +126,7 @@ constinit const ZombieDefinition gZombieDefs[NUM_ZOMBIE_TYPES] = {
  	{ .mZombieType = ZOMBIE_SQUASH_HEAD, .mReanimationType = REANIM_ZOMBIE, .mZombieValue = 3, .mStartingLevel = 99, .mFirstAllowedWave = 10, .mPickWeight = 2000, .mZombieName = "ZOMBIE" },
  	{ .mZombieType = ZOMBIE_TALLNUT_HEAD, .mReanimationType = REANIM_ZOMBIE, .mZombieValue = 4, .mStartingLevel = 99, .mFirstAllowedWave = 10, .mPickWeight = 2000, .mZombieName = "ZOMBIE" },
  	{ .mZombieType = ZOMBIE_REDEYE_GARGANTUAR, .mReanimationType = REANIM_GARGANTUAR, .mZombieValue = 10, .mStartingLevel = 48, .mFirstAllowedWave = 15, .mPickWeight = 6000, .mZombieName = "REDEYED_GARGANTUAR" },
@@ -4814,7 +4812,7 @@ index 080a284..6004cb5 100644
  };
  
  static ZombieType gBossZombieList[] = {
-@@ -159,6 +166,19 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
+@@ -159,6 +172,19 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
  		}
  	}
  
@@ -4834,7 +4832,7 @@ index 080a284..6004cb5 100644
  	mFromWave = theFromWave;
  	mRow = theRow;
  	mPosX = 780 + Rand(ZOMBIE_START_RANDOM_OFFSET);
-@@ -521,6 +541,17 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
+@@ -521,6 +547,17 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
  		break;
  	}
  
@@ -4852,7 +4850,7 @@ index 080a284..6004cb5 100644
  	case ZombieType::ZOMBIE_BOBSLED:
  	{
  		aRenderOffset = 3;
-@@ -1023,6 +1054,16 @@ void Zombie::LoadPlainZombieReanim()
+@@ -1023,6 +1060,16 @@ void Zombie::LoadPlainZombieReanim()
  	{
  		EnableMustache(mBoard->mMustacheMode);
  		EnableFuture(mBoard->mFutureMode);
@@ -4869,7 +4867,7 @@ index 080a284..6004cb5 100644
  	}
  
  	if ((mBoard && mBoard->mPlantRow[mRow] == PlantRowType::PLANTROW_POOL && mFromWave != Zombie::ZOMBIE_WAVE_CUTSCENE) || mZombieType == ZombieType::ZOMBIE_DUCKY_TUBE)
-@@ -1202,7 +1243,8 @@ void Zombie::PickRandomSpeed()
+@@ -1202,7 +1249,8 @@ void Zombie::PickRandomSpeed()
  		mVelX = 0.45f;
  	}
  	else if (mZombiePhase == ZombiePhase::PHASE_DIGGER_TUNNELING || mZombiePhase == ZombiePhase::PHASE_POLEVAULTER_PRE_VAULT ||
@@ -4879,7 +4877,7 @@ index 080a284..6004cb5 100644
  	{
  		mVelX = RandRangeFloat(0.66f, 0.68f);
  	}
-@@ -1228,6 +1270,12 @@ void Zombie::PickRandomSpeed()
+@@ -1228,6 +1276,12 @@ void Zombie::PickRandomSpeed()
  		}
  	}
  
@@ -4892,7 +4890,7 @@ index 080a284..6004cb5 100644
  	UpdateAnimSpeed();
  }
  
-@@ -2082,6 +2130,168 @@ void Zombie::UpdateZombieJackInTheBox()
+@@ -2082,6 +2136,168 @@ void Zombie::UpdateZombieJackInTheBox()
  	}
  }
  
@@ -5061,7 +5059,7 @@ index 080a284..6004cb5 100644
  void Zombie::UpdateZombieGargantuar()
  {
  	if (mZombiePhase == ZombiePhase::PHASE_GARGANTUAR_SMASHING)
-@@ -3640,7 +3850,7 @@ void Zombie::DropHead(unsigned int theDamageFlags)
+@@ -3640,7 +3856,7 @@ void Zombie::DropHead(unsigned int theDamageFlags)
  	}
  
  	Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
@@ -5070,7 +5068,7 @@ index 080a284..6004cb5 100644
  	{
  		ReanimShowPrefix("Zombie_mustache", RENDER_GROUP_HIDDEN);
  
-@@ -3654,7 +3864,7 @@ void Zombie::DropHead(unsigned int theDamageFlags)
+@@ -3654,7 +3870,7 @@ void Zombie::DropHead(unsigned int theDamageFlags)
  			aMustacheParticle->OverrideImage(nullptr, aMustacheImage);
  		}
  	}
@@ -5079,7 +5077,7 @@ index 080a284..6004cb5 100644
  	{
  		Image* aHeadImage = aBodyReanim->GetImageOverride("anim_head1");
  		int aFrame = -1;
-@@ -3772,6 +3982,7 @@ void Zombie::SetupReanimForLostArm(unsigned int theDamageFlags)
+@@ -3772,6 +3988,7 @@ void Zombie::SetupReanimForLostArm(unsigned int theDamageFlags)
  			aBodyReanim->SetImageOverride("Zombie_dolphinrider_outerarm_upper", IMAGE_REANIM_ZOMBIE_BOBSLED_OUTERARM_UPPER2);
  			break;
  		case ZombieType::ZOMBIE_JACK_IN_THE_BOX:
@@ -5087,7 +5085,7 @@ index 080a284..6004cb5 100644
  			GetTrackPosition("Zombie_jackbox_outerarm_lower", aPosX, aPosY);
  			aBodyReanim->SetImageOverride("Zombie_jackbox_outerarm_lower", IMAGE_REANIM_ZOMBIE_JACKBOX_OUTERARM_LOWER2);
  			break;
-@@ -3863,6 +4074,7 @@ void Zombie::SetupReanimForLostArm(unsigned int theDamageFlags)
+@@ -3863,6 +4080,7 @@ void Zombie::SetupReanimForLostArm(unsigned int theDamageFlags)
  				aParticle->OverrideImage(nullptr, IMAGE_REANIM_ZOMBIE_YETI_OUTERARM_HAND);
  				break;
  			case ZombieType::ZOMBIE_JACK_IN_THE_BOX:
@@ -5095,7 +5093,7 @@ index 080a284..6004cb5 100644
  				aParticle->OverrideImage(nullptr, IMAGE_ZOMBIEJACKBOXARM);
  				break;
  			case ZombieType::ZOMBIE_DIGGER:
-@@ -3966,6 +4178,7 @@ bool Zombie::ZombieNotWalking()
+@@ -3966,6 +4184,7 @@ bool Zombie::ZombieNotWalking()
  	}
  
  	if (mZombiePhase == ZombiePhase::PHASE_JACK_IN_THE_BOX_POPPING ||
@@ -5103,7 +5101,7 @@ index 080a284..6004cb5 100644
  		mZombiePhase == ZombiePhase::PHASE_NEWSPAPER_MADDENING ||
  		mZombiePhase == ZombiePhase::PHASE_GARGANTUAR_THROWING ||
  		mZombiePhase == ZombiePhase::PHASE_GARGANTUAR_SMASHING ||
-@@ -4110,6 +4323,9 @@ void Zombie::UpdateLadder()
+@@ -4110,6 +4329,9 @@ void Zombie::UpdateLadder()
  
  void Zombie::UpdateZombieWalking()
  {
@@ -5113,7 +5111,7 @@ index 080a284..6004cb5 100644
  	if (ZombieNotWalking())
  		return;
  
-@@ -4312,6 +4528,18 @@ void Zombie::Update()
+@@ -4312,6 +4534,18 @@ void Zombie::Update()
  {
  	PVZP_ASSERT(!mDead);
  
@@ -5132,7 +5130,7 @@ index 080a284..6004cb5 100644
  	mZombieAge++;
  	bool doUpdate = false;
  	if (mApp->mGameScene == GameScenes::SCENE_LEVEL_INTRO && mZombieType == ZombieType::ZOMBIE_BOSS)
-@@ -4491,6 +4719,19 @@ void Zombie::UpdateActions()
+@@ -4491,6 +4725,19 @@ void Zombie::UpdateActions()
  	{
  		UpdateZombieJackInTheBox();
  	}
@@ -5152,7 +5150,7 @@ index 080a284..6004cb5 100644
  	if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR)
  	{
  		UpdateZombieGargantuar();
-@@ -4939,6 +5180,7 @@ void Zombie::Animate()
+@@ -4939,6 +5186,7 @@ void Zombie::Animate()
  {
  	mPrevFrame = mFrame;
  	if (mZombiePhase == ZombiePhase::PHASE_JACK_IN_THE_BOX_POPPING ||
@@ -5160,7 +5158,7 @@ index 080a284..6004cb5 100644
  		mZombiePhase == ZombiePhase::PHASE_NEWSPAPER_MADDENING ||
  		mZombiePhase == ZombiePhase::PHASE_DIGGER_RISING ||
  		mZombiePhase == ZombiePhase::PHASE_DIGGER_TUNNELING_PAUSE_WITHOUT_AXE ||
-@@ -4981,7 +5223,7 @@ void Zombie::Animate()
+@@ -4981,7 +5229,7 @@ void Zombie::Animate()
  				aLeftHandTime = 0.42f;
  				aRightHandTime = 0.42f;
  			}
@@ -5169,7 +5167,7 @@ index 080a284..6004cb5 100644
  			{
  				aLeftHandTime = 0.53f;
  				aRightHandTime = 0.53f;
-@@ -5678,7 +5920,23 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
+@@ -5678,7 +5926,23 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
  		aFadeAlpha = std::clamp(255 * mZombieFade / 10, 0, 255);
  	}
  
@@ -5193,7 +5191,7 @@ index 080a284..6004cb5 100644
  	Color aExtraAdditiveColor = Color::Black;
  	bool aEnableExtraAdditiveDraw = false;
  	if (mZombiePhase == ZombiePhase::PHASE_ZOMBIE_BURNED)
-@@ -6294,6 +6552,53 @@ void Zombie::DrawButter(Graphics* g, const ZombieDrawPosition& theDrawPos)
+@@ -6294,6 +6558,138 @@ void Zombie::DrawButter(Graphics* g, const ZombieDrawPosition& theDrawPos)
  	PvzpDrawImageScaledF(g, IMAGE_REANIM_CORNPULT_BUTTER_SPLAT, aOffsetX, aOffsetY, aScale, aScale);
  }
  
@@ -5240,14 +5238,99 @@ index 080a284..6004cb5 100644
 +
 +	ZombieDrawPosition aDrawPos;
 +	GetDrawPos(aDrawPos);
++	DrawDuckTube(g, aDrawPos.mImageOffsetX + 65.0f, aDrawPos.mImageOffsetY + aDrawPos.mBodyY + 100.0f, 0);
 +	g->DrawImage(aImage, static_cast<int>(aDrawPos.mImageOffsetX) - 30, static_cast<int>(aDrawPos.mImageOffsetY + aDrawPos.mBodyY) - 25);
++	DrawDuckTube(g, aDrawPos.mImageOffsetX + 65.0f, aDrawPos.mImageOffsetY + aDrawPos.mBodyY + 100.0f, 1);
 +	return true;
++}
++
++// ---- duck tube for all zombies ----
++// half: 0 = back part (behind the body), 1 = front part
++static Sexy::Image* DuckTubeImage(int theHalf)
++{
++	static std::unique_ptr<Sexy::MemoryImage> s[2];
++	if (!s[theHalf])
++	{
++		constexpr int W = 100, H = 64;
++		auto aImage = std::make_unique<Sexy::MemoryImage>();
++		aImage->mBits = std::make_unique<uint32_t[]>(W * H + 1);
++		aImage->mWidth = W;
++		aImage->mHeight = H;
++		aImage->mHasTrans = true;
++		aImage->mHasAlpha = true;
++		aImage->mBits[W * H] = Sexy::MEMORYCHECK_ID;
++		auto In = [](float x, float y, float cx, float cy, float rx, float ry)
++		{
++			const float dx = (x - cx) / rx, dy = (y - cy) / ry;
++			return dx * dx + dy * dy <= 1.0f;
++		};
++		for (int y = 0; y < H; y++)
++		{
++			for (int x = 0; x < W; x++)
++			{
++				uint32_t c = 0;
++				const bool aFront = y >= 42;
++				if (In(x, y, 54, 42, 44, 20) && !In(x, y, 54, 40, 25, 8) && aFront == (theHalf == 1))
++					c = In(x, y, 54, 40, 40, 16) ? 0xFFFFD727 : 0xFFD99A0B;
++				if (theHalf == 1)
++				{
++					if (In(x, y, 18, 24, 14, 13))
++						c = 0xFFFFD727;
++					if (In(x, y, 7, 28, 7, 4))
++						c = 0xFFF27D16;
++					if (In(x, y, 15, 20, 2.5f, 3))
++						c = 0xFF1A1A1A;
++				}
++				aImage->mBits[y * W + x] = c;
++			}
++		}
++		s[theHalf] = std::move(aImage);
++	}
++	return s[theHalf].get();
++}
++
++#pragma push_macro("ZombieTypeCanGoInPool")
++#undef ZombieTypeCanGoInPool
++bool Zombie::ZombieTypeCanGoInPool(ZombieType theZombieType)
++{
++	return theZombieType != ZombieType::ZOMBIE_BOSS;
++}
++#pragma pop_macro("ZombieTypeCanGoInPool")
++
++void Zombie::DrawDuckTube(Sexy::Graphics* g, float theX, float theY, int theHalf)
++{
++	if (!mBoard || !IsOnBoard() || mBoard->mPlantRow[mRow] != PlantRowType::PLANTROW_POOL || IsDeadOrDying())
++		return;
++	if (ZombieTypeSwimsNatively(mZombieType) || mZombieType == ZombieType::ZOMBIE_BOSS)
++		return;
++	// these already have the built-in tube of the plain zombie skeleton
++	switch (mZombieType)
++	{
++	case ZombieType::ZOMBIE_DUCKY_TUBE:
++	case ZombieType::ZOMBIE_DOOR:
++	case ZombieType::ZOMBIE_TRASHCAN:
++	case ZombieType::ZOMBIE_PEA_HEAD:
++	case ZombieType::ZOMBIE_WALLNUT_HEAD:
++	case ZombieType::ZOMBIE_JALAPENO_HEAD:
++	case ZombieType::ZOMBIE_GATLING_HEAD:
++	case ZombieType::ZOMBIE_SQUASH_HEAD:
++	case ZombieType::ZOMBIE_TALLNUT_HEAD:
++		return;
++	default:
++		break;
++	}
++	const bool aBig = mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR ||
++		mZombieType == ZombieType::ZOMBIE_ZAMBONI || mZombieType == ZombieType::ZOMBIE_CATAPULT;
++	const float aScale = (aBig ? 1.6f : 1.0f) * mScaleZombie;
++	const int w = static_cast<int>(100 * aScale), h = static_cast<int>(64 * aScale);
++	g->DrawImage(DuckTubeImage(theHalf), Sexy::Rect(static_cast<int>(theX) - w / 2, static_cast<int>(theY) - h / 2, w, h),
++		Sexy::Rect(0, 0, 100, 64));
 +}
 +
  void Zombie::Draw(Graphics* g)
  {
  	if (mZombieHeight == ZombieHeight::HEIGHT_GETTING_BUNGEE_DROPPED)
-@@ -6305,6 +6610,36 @@ void Zombie::Draw(Graphics* g)
+@@ -6305,6 +6701,38 @@ void Zombie::Draw(Graphics* g)
  	if (mApp->mGameScene == GameScenes::SCENE_ZOMBIES_WON && !SetupDrawZombieWon(g))
  		return;
  
@@ -5281,13 +5364,16 @@ index 080a284..6004cb5 100644
 +		Gift::DrawCharge(g, aDrawPos.mImageOffsetX + 55.0f, aDrawPos.mImageOffsetY + aDrawPos.mBodyY + 70.0f, 1.0f - static_cast<float>(mModTimer) / GIFT_CHARGE_TIME);
 +	}
 +
++	DrawDuckTube(g, aDrawPos.mImageOffsetX + 65.0f, aDrawPos.mImageOffsetY + aDrawPos.mBodyY + 100.0f, 0);
++
  	if (mIceTrapCounter > 0)
  	{
  		DrawIceTrap(g, aDrawPos, false);
-@@ -6324,6 +6659,27 @@ void Zombie::Draw(Graphics* g)
+@@ -6324,6 +6752,28 @@ void Zombie::Draw(Graphics* g)
  	{
  		DrawIceTrap(g, aDrawPos, true);
  	}
++	DrawDuckTube(g, aDrawPos.mImageOffsetX + 65.0f, aDrawPos.mImageOffsetY + aDrawPos.mBodyY + 100.0f, 1);
 +	if (mZombieType == ZombieType::ZOMBIE_GIFT && mHasHead && !IsDeadOrDying())
 +	{
 +		float aBowX = 0.0f;
@@ -5312,7 +5398,7 @@ index 080a284..6004cb5 100644
  	if (mButteredCounter > 0)
  	{
  		DrawButter(g, aDrawPos);
-@@ -6639,6 +6995,9 @@ void Zombie::SetAnimRate(float theAnimRate)
+@@ -6639,6 +7089,9 @@ void Zombie::SetAnimRate(float theAnimRate)
  
  void Zombie::ApplyAnimRate(float theAnimRate)
  {
@@ -5322,7 +5408,7 @@ index 080a284..6004cb5 100644
  	Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
  	if (aBodyReanim)
  	{
-@@ -6770,7 +7129,7 @@ void Zombie::StartWalkAnim(int theBlendTime)
+@@ -6770,7 +7223,7 @@ void Zombie::StartWalkAnim(int theBlendTime)
  	{
  		PlayZombieReanim("anim_swim", ReanimLoopType::REANIM_LOOP, theBlendTime, 0.0f);
  	}
@@ -5331,7 +5417,7 @@ index 080a284..6004cb5 100644
  	{
  		PlayZombieReanim("anim_dance", ReanimLoopType::REANIM_LOOP, theBlendTime, 0.0f);
  	}
-@@ -6823,6 +7182,12 @@ void Zombie::StopEating()
+@@ -6823,6 +7276,12 @@ void Zombie::StopEating()
  
  void Zombie::CheckIfPreyCaught()
  {
@@ -5344,7 +5430,7 @@ index 080a284..6004cb5 100644
  	if (mZombieType == ZombieType::ZOMBIE_BUNGEE ||
  		mZombieType == ZombieType::ZOMBIE_GARGANTUAR ||
  		mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR ||
-@@ -7103,7 +7468,7 @@ void Zombie::EatPlant(Plant* thePlant)
+@@ -7103,7 +7562,7 @@ void Zombie::EatPlant(Plant* thePlant)
  		}
  	}
  
@@ -5353,7 +5439,7 @@ index 080a284..6004cb5 100644
  	thePlant->mRecentlyEatenCountdown = 50;
  	if (mApp->IsIZombieLevel() && mJustGotShotCounter < -500)
  	{
-@@ -7143,6 +7508,8 @@ void Zombie::EatZombie(Zombie* theZombie)
+@@ -7143,6 +7602,8 @@ void Zombie::EatZombie(Zombie* theZombie)
  
  bool Zombie::TrySpawnLevelAward()
  {
@@ -5362,7 +5448,7 @@ index 080a284..6004cb5 100644
  	if (!IsOnBoard() || mBoard->HasLevelAwardDropped() || mBoard->mLevelComplete || mDroppedLoot)
  	{
  		return false;
-@@ -7283,6 +7650,8 @@ bool Zombie::TrySpawnLevelAward()
+@@ -7283,6 +7744,8 @@ bool Zombie::TrySpawnLevelAward()
  
  void Zombie::DropLoot()
  {
@@ -5371,7 +5457,7 @@ index 080a284..6004cb5 100644
  	if (!IsOnBoard())
  		return;
  
-@@ -7425,6 +7794,11 @@ void Zombie::BungeeDie()
+@@ -7425,6 +7888,11 @@ void Zombie::BungeeDie()
  
  void Zombie::DieNoLoot()
  {
@@ -5383,7 +5469,7 @@ index 080a284..6004cb5 100644
  	StopZombieSound();
  	AttachmentDie(mAttachmentID);
  	mApp->RemoveReanimation(mBodyReanimID);
-@@ -7474,6 +7848,11 @@ void Zombie::StartZombieSound()
+@@ -7474,6 +7942,11 @@ void Zombie::StartZombieSound()
  		mApp->PlayFoley(FoleyType::FOLEY_JACKINTHEBOX);
  		mPlayingSong = true;
  	}
@@ -5395,7 +5481,7 @@ index 080a284..6004cb5 100644
  	else if (mZombiePhase == ZombiePhase::PHASE_DIGGER_TUNNELING)
  	{
  		mApp->PlayFoley(FoleyType::FOLEY_DIGGER);
-@@ -7512,7 +7891,7 @@ void Zombie::StopZombieSound()
+@@ -7512,7 +7985,7 @@ void Zombie::StopZombieSound()
  	{
  		mPlayingSong = false;
  
@@ -5404,7 +5490,7 @@ index 080a284..6004cb5 100644
  		{
  			mApp->mSoundSystem->StopFoley(FoleyType::FOLEY_JACKINTHEBOX);
  		}
-@@ -7976,7 +8355,8 @@ void Zombie::TakeBodyDamage(int theDamage, unsigned int theDamageFlags)
+@@ -7976,7 +8449,8 @@ void Zombie::TakeBodyDamage(int theDamage, unsigned int theDamageFlags)
  
  void Zombie::TakeDamage(int theDamage, unsigned int theDamageFlags)
  {
@@ -5414,7 +5500,7 @@ index 080a284..6004cb5 100644
  		return;
  
  	int aDamageRemaining = theDamage;
-@@ -8076,6 +8456,7 @@ bool Zombie::CanBeFrozen()
+@@ -8076,6 +8550,7 @@ bool Zombie::CanBeFrozen()
  		mZombiePhase == ZombiePhase::PHASE_IMP_LANDING ||
  		mZombiePhase == ZombiePhase::PHASE_BOBSLED_CRASHING ||
  		mZombiePhase == ZombiePhase::PHASE_JACK_IN_THE_BOX_POPPING ||
@@ -5422,7 +5508,7 @@ index 080a284..6004cb5 100644
  		mZombiePhase == ZombiePhase::PHASE_SQUASH_RISING ||
  		mZombiePhase == ZombiePhase::PHASE_SQUASH_FALLING ||
  		mZombiePhase == ZombiePhase::PHASE_SQUASH_DONE_FALLING ||
-@@ -9161,6 +9542,7 @@ void Zombie::UpdateDeath()
+@@ -9161,6 +9636,7 @@ void Zombie::UpdateDeath()
  			break;
  
  		case ZombieType::ZOMBIE_JACK_IN_THE_BOX:
@@ -5434,7 +5520,7 @@ diff --git a/src/Lawn/Zombie.h b/src/Lawn/Zombie.h
 index da6609d..e80f538 100644
 --- a/src/Lawn/Zombie.h
 +++ b/src/Lawn/Zombie.h
-@@ -212,6 +212,31 @@ public:
+@@ -212,6 +212,33 @@ public:
  	void                 StartZombieSound();
  	void                            StopZombieSound();
  	void                            UpdateZombieJackInTheBox();
@@ -5462,6 +5548,8 @@ index da6609d..e80f538 100644
 +	void                            SetupModLook();
 +	void                            UpdateModUlt();
 +	void                            ModDropLoot(bool theUlt);
++	static bool                     ZombieTypeSwimsNatively(ZombieType theZombieType);
++	void                            DrawDuckTube(Sexy::Graphics* g, float theX, float theY, int theHalf);
 +	static constexpr int            GIFT_CHARGE_TIME = 150;
  	void                            DrawZombieHead(Graphics* g, const ZombieDrawPosition& theDrawPos, int theFrame);
  	void                            UpdateZombiePosition();
@@ -5566,142 +5654,3 @@ index 0bb3b6e..9c8e986 100644
  	return IsAdventureMode() && !HasFinishedAdventure();
  }
  
-diff --git a/duck_all_zombies.py b/duck_all_zombies.py
-new file mode 100644
---- /dev/null
-+++ b/duck_all_zombies.py
-@@ -0,0 +1,134 @@
-+#!/usr/bin/env python3
-+"""Duck tubes for all zombies. Run by CMake at configure time."""
-+import re, sys
-+from pathlib import Path
-+
-+CPP, HDR = Path("src/Lawn/Zombie.cpp"), Path("src/Lawn/Zombie.h")
-+
-+def load(p):
-+    raw = p.read_bytes().decode("utf-8", "surrogateescape")
-+    return raw.replace("\r\n", "\n"), "\r\n" if "\r\n" in raw else "\n"
-+
-+def save(p, text, nl):
-+    p.write_bytes(text.replace("\n", nl).encode("utf-8", "surrogateescape"))
-+
-+def insert(text, anchor, new, before=True):
-+    if text.count(anchor) != 1:
-+        sys.exit(f"Anchor not found (matches: {text.count(anchor)}), nothing changed:\n{anchor}")
-+    return text.replace(anchor, new + anchor if before else anchor + new)
-+
-+cpp, cpp_nl = load(CPP)
-+hdr, hdr_nl = load(HDR)
-+if "DrawDuckTube" in cpp:
-+    sys.exit(0)
-+if not re.search(r"bool\s+Zombie::ZombieTypeCanGoInPool\s*\(", cpp):
-+    sys.exit("Zombie::ZombieTypeCanGoInPool not found, nothing changed.")
-+
-+# Native swimmers keep the old list; everyone else walks on the water surface.
-+cpp = cpp.replace("ZombieTypeCanGoInPool(", "ZombieTypeSwimsNatively(")
-+
-+CODE = r'''// ---- duck tube for all zombies ----
-+// half: 0 = back part (behind the body), 1 = front part
-+static Sexy::Image* DuckTubeImage(int theHalf)
-+{
-+	static std::unique_ptr<Sexy::MemoryImage> s[2];
-+	if (!s[theHalf])
-+	{
-+		constexpr int W = 100, H = 64;
-+		auto aImage = std::make_unique<Sexy::MemoryImage>();
-+		aImage->mBits = std::make_unique<uint32_t[]>(W * H + 1);
-+		aImage->mWidth = W;
-+		aImage->mHeight = H;
-+		aImage->mHasTrans = true;
-+		aImage->mHasAlpha = true;
-+		aImage->mBits[W * H] = Sexy::MEMORYCHECK_ID;
-+		auto In = [](float x, float y, float cx, float cy, float rx, float ry)
-+		{
-+			const float dx = (x - cx) / rx, dy = (y - cy) / ry;
-+			return dx * dx + dy * dy <= 1.0f;
-+		};
-+		for (int y = 0; y < H; y++)
-+		{
-+			for (int x = 0; x < W; x++)
-+			{
-+				uint32_t c = 0;
-+				const bool aFront = y >= 42;
-+				if (In(x, y, 54, 42, 44, 20) && !In(x, y, 54, 40, 25, 8) && aFront == (theHalf == 1))
-+					c = In(x, y, 54, 40, 40, 16) ? 0xFFFFD727 : 0xFFD99A0B;
-+				if (theHalf == 1)
-+				{
-+					if (In(x, y, 18, 24, 14, 13))
-+						c = 0xFFFFD727;
-+					if (In(x, y, 7, 28, 7, 4))
-+						c = 0xFFF27D16;
-+					if (In(x, y, 15, 20, 2.5f, 3))
-+						c = 0xFF1A1A1A;
-+				}
-+				aImage->mBits[y * W + x] = c;
-+			}
-+		}
-+		s[theHalf] = std::move(aImage);
-+	}
-+	return s[theHalf].get();
-+}
-+
-+bool Zombie::ZombieTypeCanGoInPool(ZombieType theZombieType)
-+{
-+	return theZombieType != ZombieType::ZOMBIE_BOSS;
-+}
-+
-+void Zombie::DrawDuckTube(Sexy::Graphics* g, float theX, float theY, int theHalf)
-+{
-+	if (!mBoard || !IsOnBoard() || mBoard->mPlantRow[mRow] != PlantRowType::PLANTROW_POOL || IsDeadOrDying())
-+		return;
-+	if (ZombieTypeSwimsNatively(mZombieType) || mZombieType == ZombieType::ZOMBIE_BOSS)
-+		return;
-+	// these already have the built-in tube of the plain zombie skeleton
-+	switch (mZombieType)
-+	{
-+	case ZombieType::ZOMBIE_DUCKY_TUBE:
-+	case ZombieType::ZOMBIE_DOOR:
-+	case ZombieType::ZOMBIE_TRASHCAN:
-+	case ZombieType::ZOMBIE_PEA_HEAD:
-+	case ZombieType::ZOMBIE_WALLNUT_HEAD:
-+	case ZombieType::ZOMBIE_JALAPENO_HEAD:
-+	case ZombieType::ZOMBIE_GATLING_HEAD:
-+	case ZombieType::ZOMBIE_SQUASH_HEAD:
-+	case ZombieType::ZOMBIE_TALLNUT_HEAD:
-+		return;
-+	default:
-+		break;
-+	}
-+	const bool aBig = mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR ||
-+		mZombieType == ZombieType::ZOMBIE_ZAMBONI || mZombieType == ZombieType::ZOMBIE_CATAPULT;
-+	const float aScale = (aBig ? 1.6f : 1.0f) * mScaleZombie;
-+	const int w = static_cast<int>(100 * aScale), h = static_cast<int>(64 * aScale);
-+	g->DrawImage(DuckTubeImage(theHalf), Sexy::Rect(static_cast<int>(theX) - w / 2, static_cast<int>(theY) - h / 2, w, h),
-+		Sexy::Rect(0, 0, 100, 64));
-+}
-+
-+'''
-+
-+cpp = insert(cpp, "void Zombie::Draw(Graphics* g)\n", CODE)
-+
-+X, Y = "aDrawPos.mImageOffsetX + 65.0f", "aDrawPos.mImageOffsetY + aDrawPos.mBodyY + 100.0f"
-+cpp = insert(cpp, "\tif (mIceTrapCounter > 0)\n\t{\n\t\tDrawIceTrap(g, aDrawPos, false);",
-+             f"\tDrawDuckTube(g, {X}, {Y}, 0);\n\n")
-+cpp = insert(cpp, "\tif (mZombieType == ZombieType::ZOMBIE_GIFT && mHasHead && !IsDeadOrDying())\n\t{\n\t\tfloat aBowX",
-+             f"\tDrawDuckTube(g, {X}, {Y}, 1);\n")
-+
-+line = "\tg->DrawImage(aImage, static_cast<int>(aDrawPos.mImageOffsetX) - 30, static_cast<int>(aDrawPos.mImageOffsetY + aDrawPos.mBodyY) - 25);\n"
-+cpp = insert(cpp, line, f"\tDrawDuckTube(g, {X}, {Y}, 0);\n")
-+cpp = insert(cpp, line, f"\tDrawDuckTube(g, {X}, {Y}, 1);\n", before=False)
-+
-+for inc in ("<cmath>", "<memory>", '"graphics/MemoryImage.h"'):
-+    if f"#include {inc}\n" not in cpp:
-+        cpp = insert(cpp, "#include <format>\n", f"#include {inc}\n", before=False)
-+
-+hdr = insert(hdr, "\tstatic constexpr int            GIFT_CHARGE_TIME = 150;\n",
-+             "\tstatic bool                     ZombieTypeSwimsNatively(ZombieType theZombieType);\n"
-+             "\tvoid                            DrawDuckTube(Sexy::Graphics* g, float theX, float theY, int theHalf);\n")
-+
-+save(CPP, cpp, cpp_nl)
-+save(HDR, hdr, hdr_nl)
-+print("Duck tubes added.")
