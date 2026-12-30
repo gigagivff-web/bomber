@@ -13789,7 +13789,7 @@ index 5323942..4cd99a3 100644
  	void                        AddedToManager(WidgetManager* theWidgetManager) override;
  	void                        RemovedFromManager(WidgetManager* theWidgetManager) override;
 diff --git a/src/Lawn/Widget/GameSelector.cpp b/src/Lawn/Widget/GameSelector.cpp
-index 65efa69..31cae84 100644
+index 65efa69..bcaddcb 100644
 --- a/src/Lawn/Widget/GameSelector.cpp
 +++ b/src/Lawn/Widget/GameSelector.cpp
 @@ -24,6 +24,7 @@
@@ -13800,15 +13800,22 @@ index 65efa69..31cae84 100644
  #include "ZombatarWidget.h"
  #include "../ZenGarden.h"
  #include "GameSelector.h"
-@@ -360,6 +361,12 @@ GameSelector::GameSelector(LawnApp* theApp)
- 	AddWidget(mQuitButton);
- 	AddWidget(mHelpButton);
- 	AddWidget(mStoreButton);
-+
+@@ -335,6 +336,10 @@ GameSelector::GameSelector(LawnApp* theApp)
+ 	mLeafReanimID = mApp->ReanimationGetID(aLeafReanim);
+ 	mLeafCounter = 50;
+ 
 +	mMerchantJar = new MerchantJar(mApp);
 +	mMerchantJar->Resize(500, 500, 48, 68);
 +	mMerchantJar->mVisible = false;
 +	mMerchantJar->mMouseVisible = false;
+ 	SyncProfile(false);
+ 	mApp->PlaySample(Sexy::SOUND_ROLL_IN);
+ 
+@@ -360,6 +365,8 @@ GameSelector::GameSelector(LawnApp* theApp)
+ 	AddWidget(mQuitButton);
+ 	AddWidget(mHelpButton);
+ 	AddWidget(mStoreButton);
++
 +	AddWidget(mMerchantJar);
  	AddWidget(mAlmanacButton);
  	AddWidget(mOverlayWidget);
