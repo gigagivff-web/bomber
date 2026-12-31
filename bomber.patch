@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index c5b80aa..ffb64b4 100644
+index 57cab93..975bcb7 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -175,6 +175,20 @@ if (LOW_MEMORY)
@@ -24,7 +24,7 @@ index c5b80aa..ffb64b4 100644
  	${PVZP_SDL3_TARGET}
  	${PVZP_SDL3_MIXER_TARGET}
 diff --git a/src/ConstEnums.h b/src/ConstEnums.h
-index 6fc2d07..3ac4e08 100644
+index 6fc2d07..79fb48b 100644
 --- a/src/ConstEnums.h
 +++ b/src/ConstEnums.h
 @@ -214,6 +214,7 @@ enum CoinType : int32_t
@@ -35,7 +35,17 @@ index 6fc2d07..3ac4e08 100644
  };
  enum CrazyDaveState : int32_t
  {
-@@ -1336,7 +1337,8 @@ enum ZombiePhase : int32_t
+@@ -544,7 +545,8 @@ enum GridItemState : int32_t
+ 	GRIDITEM_STATE_RAKE_ATTRACTING = 26,
+ 	GRIDITEM_STATE_RAKE_WAITING = 27,
+ 	GRIDITEM_STATE_RAKE_TRIGGERED = 28,
+-	GRIDITEM_STATE_BRAIN_SQUISHED = 29
++	GRIDITEM_STATE_BRAIN_SQUISHED = 29,
++	GRIDITEM_STATE_BATTLE_GRAVE
+ };
+ enum GridSquareType : int32_t
+ {
+@@ -1336,7 +1338,8 @@ enum ZombiePhase : int32_t
  	PHASE_SQUASH_PRE_LAUNCH,
  	PHASE_SQUASH_RISING,
  	PHASE_SQUASH_FALLING,
@@ -45,7 +55,7 @@ index 6fc2d07..3ac4e08 100644
  };
  enum ZombieType : int32_t
  {
-@@ -1374,6 +1376,7 @@ enum ZombieType : int32_t
+@@ -1374,6 +1377,7 @@ enum ZombieType : int32_t
  	ZOMBIE_SQUASH_HEAD,
  	ZOMBIE_TALLNUT_HEAD,
  	ZOMBIE_REDEYE_GARGANTUAR,
@@ -54,21 +64,22 @@ index 6fc2d07..3ac4e08 100644
  	ZOMBIE_CACHED_POLEVAULTER_WITH_POLE,
  	NUM_CACHED_ZOMBIE_TYPES
 diff --git a/src/Lawn/Board.cpp b/src/Lawn/Board.cpp
-index 8096bdc..294dd94 100644
+index 8096bdc..f6ff025 100644
 --- a/src/Lawn/Board.cpp
 +++ b/src/Lawn/Board.cpp
-@@ -25,7 +25,10 @@
+@@ -25,7 +25,11 @@
  #include <format>
  #include <memory>
  #include <iterator>
 +#include "Polygon.h"
  #include "Board.h"
 +#include "GiftZombie.h"
++#include "Support.h"
 +#include "ModZombies.h"
  #include "ZenGarden.h"
  #include "Coin.h"
  #include "Plant.h"
-@@ -131,6 +134,8 @@ Board::Board(LawnApp* theApp)
+@@ -131,6 +135,8 @@ Board::Board(LawnApp* theApp)
  	mFogOffset = 0.0f;
  	mSunCountDown = 0;
  	mShakeCounter = 0;
@@ -77,7 +88,15 @@ index 8096bdc..294dd94 100644
  	mShakeAmountX = 0;
  	mShakeAmountY = 0;
  	mPaused = false;
-@@ -362,6 +367,8 @@ void Board::TryToSaveGame()
+@@ -346,6 +352,7 @@ void Board::TryToSaveGame()
+ 
+ 	if (NeedSaveGame())
+ 	{
++		Support::UnbuffAll(this);   // buffs are not saved, so take them off first
+ 		if (mBoardFadeOutCounter > 0)
+ 		{
+ 			CompleteEndLevelSequenceForSaving();
+@@ -362,6 +369,8 @@ void Board::TryToSaveGame()
  
  bool Board::NeedSaveGame()
  {
@@ -86,7 +105,7 @@ index 8096bdc..294dd94 100644
  	return
  		mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_ICE &&
  		mApp->mGameMode != GameMode::GAMEMODE_UPSELL &&
-@@ -741,6 +748,12 @@ void Board::PickZombieWaves()
+@@ -741,6 +750,12 @@ void Board::PickZombieWaves()
  			}
  		}
  
@@ -99,7 +118,7 @@ index 8096bdc..294dd94 100644
  		// Level 5-10 adds a Gargantuar to the final wave
  		if (mLevel == 50 && aIsFinalWave)
  		{
-@@ -868,7 +881,11 @@ void Board::LoadBackgroundImages()
+@@ -868,7 +883,11 @@ void Board::LoadBackgroundImages()
  
  void Board::PickBackground()
  {
@@ -112,7 +131,7 @@ index 8096bdc..294dd94 100644
  	{
  	case GameMode::GAMEMODE_ADVENTURE:
  		if (mLevel <= 1 * LEVELS_PER_AREA)
-@@ -1092,7 +1109,7 @@ void Board::PickBackground()
+@@ -1092,7 +1111,7 @@ void Board::PickBackground()
  	}
  
  	MTRand aLevelRNG(GetLevelRandSeed());
@@ -121,7 +140,7 @@ index 8096bdc..294dd94 100644
  	{
  		if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_GRAVE_DANGER)
  		{
-@@ -1217,6 +1234,12 @@ void Board::InitZombieWaves()
+@@ -1217,6 +1236,12 @@ void Board::InitZombieWaves()
  	{
  		mChallenge->InitZombieWaves();
  	}
@@ -134,7 +153,7 @@ index 8096bdc..294dd94 100644
  	PickZombieWaves();
  	PVZP_ASSERT(IsZombieWaveDistributionOk());
  
-@@ -2632,7 +2655,7 @@ bool Board::CanAddBobSled()
+@@ -2632,7 +2657,7 @@ bool Board::CanAddBobSled()
  	return false;
  }
  
@@ -143,7 +162,7 @@ index 8096bdc..294dd94 100644
  {
  	if (mZombies.mSize >= mZombies.mMaxSize - 1)
  	{
-@@ -2655,6 +2678,10 @@ Zombie* Board::AddZombieInRow(ZombieType theZombieType, int theRow, int theFromW
+@@ -2655,6 +2680,10 @@ Zombie* Board::AddZombieInRow(ZombieType theZombieType, int theRow, int theFromW
  			mZombies.DataArrayAlloc()->ZombieInitialize(theRow, ZombieType::ZOMBIE_BOBSLED, false, aZombie, theFromWave);
  		}
  	}
@@ -154,17 +173,22 @@ index 8096bdc..294dd94 100644
  	return aZombie;
  }
  
-@@ -4388,6 +4415,9 @@ void Board::PickUpTool(GameObjectType theObjectType)
+@@ -4388,6 +4417,14 @@ void Board::PickUpTool(GameObjectType theObjectType)
  
  void Board::MouseDown(int x, int y, int theClickCount)
  {
 +	if (Poly::MouseDown(this, x, y, theClickCount))
 +		return;
++	if (Support::MouseDown(this, x, y, theClickCount))
++	{
++		mIgnoreMouseUp = true;
++		return;
++	}
 +
  	UpdateMousePosition();
  	Widget::MouseDown(x, y, theClickCount);
  	mIgnoreMouseUp = !CanInteractWithBoardButtons();
-@@ -4921,6 +4951,10 @@ int Board::TotalZombiesHealthInWave(int theWaveIndex)
+@@ -4921,6 +4958,10 @@ int Board::TotalZombiesHealthInWave(int theWaveIndex)
  void Board::SpawnZombieWave()
  {
  	mChallenge->SpawnZombieWave();
@@ -175,7 +199,7 @@ index 8096bdc..294dd94 100644
  	if (mApp->IsBungeeBlitzLevel())
  	{
  		BungeeDropGrid aBungeeDropGrid;
-@@ -5074,6 +5108,12 @@ void Board::PuzzleSaveStreak()
+@@ -5074,6 +5115,12 @@ void Board::PuzzleSaveStreak()
  
  void Board::ZombiesWon(Zombie* theZombie)
  {
@@ -188,7 +212,7 @@ index 8096bdc..294dd94 100644
  	if (mApp->mGameScene == GameScenes::SCENE_ZOMBIES_WON)
  		return;
  
-@@ -5202,6 +5242,8 @@ bool Board::HasLevelAwardDropped()
+@@ -5202,6 +5249,8 @@ bool Board::HasLevelAwardDropped()
  
  void Board::UpdateSunSpawning()
  {
@@ -197,7 +221,7 @@ index 8096bdc..294dd94 100644
  	if (StageIsNight() ||
  		HasLevelAwardDropped() ||
  		mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_RAINING_SEEDS ||
-@@ -5260,6 +5302,9 @@ void Board::NextWaveComing()
+@@ -5260,6 +5309,9 @@ void Board::NextWaveComing()
  
  void Board::UpdateZombieSpawning()
  {
@@ -207,7 +231,7 @@ index 8096bdc..294dd94 100644
  	if (mApp->mGameMode == GameMode::GAMEMODE_UPSELL || mApp->mGameMode == GameMode::GAMEMODE_INTRO)
  		return;
  
-@@ -5785,6 +5830,7 @@ void Board::Update()
+@@ -5785,6 +5837,7 @@ void Board::Update()
  			mY = PvzpAnimateCurve(12, 0, mShakeCounter, 0, mShakeAmountY, PvzpCurves::CURVE_BOUNCE);
  		}
  	}
@@ -215,7 +239,7 @@ index 8096bdc..294dd94 100644
  	if (mCoinBankFadeCount > 0 && mApp->GetDialog(Dialogs::DIALOG_PURCHASE_PACKET_SLOT) == nullptr)
  	{
  		mCoinBankFadeCount--;
-@@ -5923,6 +5969,7 @@ void Board::DrawBackdrop(Graphics* g)
+@@ -5923,6 +5976,7 @@ void Board::DrawBackdrop(Graphics* g)
  		else
  		{
  			g->DrawImage(aBgImage, -BOARD_OFFSET, 0);
@@ -223,10 +247,21 @@ index 8096bdc..294dd94 100644
  		}
  	}
  
-@@ -6561,10 +6608,13 @@ void Board::DrawGameObjects(Graphics* g)
+@@ -6332,6 +6386,9 @@ void Board::DrawGameObjects(Graphics* g)
+ 		}
+ 
+ 		AddUIRenderItem(aRenderList, aRenderItemCount, RenderObjectType::RENDER_ITEM_BACKDROP, MakeRenderOrder(RenderLayer::RENDER_LAYER_UI_BOTTOM, 0, 0));
++		// Polygon: zombies are placed right under the seed bank, so it has to stay on top of them
++		if (Poly::Active())
++			aZPos = MakeRenderOrder(RenderLayer::RENDER_LAYER_COIN_BANK, 0, 0) - 1;
+ 		AddUIRenderItem(aRenderList, aRenderItemCount, RenderObjectType::RENDER_ITEM_BOTTOM_UI, aZPos);
+ 		AddUIRenderItem(aRenderList, aRenderItemCount, RenderObjectType::RENDER_ITEM_COIN_BANK, MakeRenderOrder(RenderLayer::RENDER_LAYER_COIN_BANK, 0, 0));
+ 		AddUIRenderItem(aRenderList, aRenderItemCount, RenderObjectType::RENDER_ITEM_TOP_UI, MakeRenderOrder(RenderLayer::RENDER_LAYER_UI_TOP, 0, 0));
+@@ -6561,10 +6618,14 @@ void Board::DrawGameObjects(Graphics* g)
  		}
  	}
  
++	Support::Draw(g, this);
 +	Gift::Draw(g);
  }
  
@@ -237,7 +272,7 @@ index 8096bdc..294dd94 100644
  	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_BEGHOULED ||
  		mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_BEGHOULED_TWIST ||
  		mApp->IsFinalBossLevel() ||
-@@ -6709,6 +6759,8 @@ void Board::DrawHouseDoorTop(Graphics* g)
+@@ -6709,6 +6770,8 @@ void Board::DrawHouseDoorTop(Graphics* g)
  
  void Board::DrawLevel(Graphics* g)
  {
@@ -246,7 +281,7 @@ index 8096bdc..294dd94 100644
  	std::string aLevelStr;
  	if (mApp->IsAdventureMode())
  	{
-@@ -7511,6 +7563,7 @@ void Board::DrawUITop(Graphics* g)
+@@ -7511,6 +7574,7 @@ void Board::DrawUITop(Graphics* g)
  	mToolTip->Draw(g);
  	DrawDebugText(g);
  	DrawDebugObjectRects(g);
@@ -254,7 +289,7 @@ index 8096bdc..294dd94 100644
  }
  
  void Board::Draw(Graphics* g)
-@@ -8391,6 +8444,11 @@ void Board::KeyChar(char theChar)
+@@ -8391,6 +8455,11 @@ void Board::KeyChar(char theChar)
  		}
  		return;
  	}
@@ -266,7 +301,7 @@ index 8096bdc..294dd94 100644
  	else if(theChar == 'j')
  	{
  		AddZombie(ZombieType::ZOMBIE_JACK_IN_THE_BOX, Zombie::ZOMBIE_WAVE_DEBUG);
-@@ -9231,6 +9289,8 @@ void Board::DropLootPiece(int thePosX, int thePosY, int theDropFactor)
+@@ -9231,6 +9300,8 @@ void Board::DropLootPiece(int thePosX, int thePosY, int theDropFactor)
  
  bool Board::CanDropLoot()
  {
@@ -275,7 +310,7 @@ index 8096bdc..294dd94 100644
  	return !mCutScene->ShouldRunUpsellBoard() && (!mApp->IsFirstTimeAdventureMode() || mLevel >= 11);
  }
  
-@@ -9453,6 +9513,8 @@ bool Board::PlantUsesAcceleratedPricing(SeedType theSeedType)
+@@ -9453,6 +9524,8 @@ bool Board::PlantUsesAcceleratedPricing(SeedType theSeedType)
  
  int Board::GetCurrentPlantCost(SeedType theSeedType, SeedType theImitaterType)
  {
@@ -284,7 +319,7 @@ index 8096bdc..294dd94 100644
  	int aCost = Plant::GetCost(theSeedType, theImitaterType);
  	if (PlantUsesAcceleratedPricing(theSeedType))
  	{
-@@ -9575,3 +9637,8 @@ bool Board::IsZombieTypeSpawnedOnly(ZombieType theZombieType)
+@@ -9575,3 +9648,8 @@ bool Board::IsZombieTypeSpawnedOnly(ZombieType theZombieType)
  {
  	return (theZombieType == ZombieType::ZOMBIE_BACKUP_DANCER || theZombieType == ZombieType::ZOMBIE_BOBSLED || theZombieType == ZombieType::ZOMBIE_IMP);
  }
@@ -1981,10 +2016,10 @@ index 0000000..2599725
 +};
 diff --git a/src/Lawn/GiftZombie.cpp b/src/Lawn/GiftZombie.cpp
 new file mode 100644
-index 0000000..d7cbf38
+index 0000000..e887716
 --- /dev/null
 +++ b/src/Lawn/GiftZombie.cpp
-@@ -0,0 +1,1054 @@
+@@ -0,0 +1,1062 @@
 +#include <algorithm>
 +#include <cmath>
 +#include <cstdint>
@@ -1995,6 +2030,7 @@ index 0000000..d7cbf38
 +
 +#include "Board.h"
 +#include "GiftZombie.h"
++#include "Support.h"
 +#include "ModZombies.h"
 +#include "Plant.h"
 +#include "Zombie.h"
@@ -2180,6 +2216,7 @@ index 0000000..d7cbf38
 +
 +void Gift::Reset()
 +{
++	Support::Reset();
 +	gBlasts.clear();
 +	gWaves.clear();
 +	gFlyers.clear();
@@ -2587,24 +2624,29 @@ index 0000000..d7cbf38
 +	{
 +		if (Alive(z) && z->IsModFile("shaman"))
 +			aShamans.push_back(z);
-+		else if (Alive(z) && z->mPosX < 780.0f)
++		else if (Alive(z) && !z->mMindControlled && z->mPosX < 780.0f)
 +			aFree.push_back(z);
 +	}
 +
 +	for (Zombie* aShaman : aShamans)
 +	{
-+		const int aSlots = aShaman->mPhase >= 3 ? 3 : 1;
++		const bool aHypno = aShaman->mMindControlled;
++		const int aSlots = aHypno || aShaman->mPhase >= 3 ? 3 : 1;
 +		bool aFeeding = false;
 +		for (int i = 0; i < aSlots; i++)
 +		{
 +			Zombie* aTarget = nullptr;
 +			for (Zombie* z : theBoard->mZombies)
-+				if (aShaman->mTargets[i] != 0 && static_cast<int>(theBoard->ZombieGetID(z)) == aShaman->mTargets[i] && Alive(z))
++				if (aShaman->mTargets[i] != 0 && static_cast<int>(theBoard->ZombieGetID(z)) == aShaman->mTargets[i] && Alive(z) &&
++					z->mMindControlled == aHypno)      // threads never cross sides
 +					aTarget = z;
++			// a hypnotized shaman holds only what the player picked, and only while in range
++			if (aTarget && aHypno && std::hypot(aTarget->mPosX - aShaman->mPosX, aTarget->mPosY - aShaman->mPosY) > Support::LINK_RANGE)
++				aTarget = nullptr;
 +			if (aTarget == nullptr)
 +			{
 +				aShaman->mTargets[i] = 0;
-+				if (!aFree.empty() && (gEffectClock + i * 40) % 150 == 0)
++				if (!aHypno && i < (aShaman->mPhase >= 3 ? 3 : 1) && !aFree.empty() && (gEffectClock + i * 40) % 150 == 0)
 +				{
 +					Zombie* aPick = aFree[Sexy::Rand(static_cast<int>(aFree.size()))];
 +					bool aTaken = std::find(aFed.begin(), aFed.end(), aPick) != aFed.end() || aPick->mBuffLevel > 0;
@@ -2737,10 +2779,10 @@ index 0000000..d7cbf38
 +		return;
 +	if (--gNextRise > 0)
 +		return;
-+	gNextRise = 2000 + Sexy::Rand(2500);
++	gNextRise = 1400 + Sexy::Rand(1800);
 +
-+	const int aRow = Sexy::Rand(6);
-+	if (theBoard->mPlantRow[aRow] != PlantRowType::PLANTROW_NORMAL)
++	const int aRow = Sexy::Rand(theBoard->StageHasPool() ? 6 : 5);
++	if (theBoard->mPlantRow[aRow] != PlantRowType::PLANTROW_NORMAL && theBoard->mPlantRow[aRow] != PlantRowType::PLANTROW_POOL)
 +		return;
 +	const int aCol = 5 + Sexy::Rand(4);
 +	if (theBoard->GetTopPlantAt(aCol, aRow, PlantPriority::TOPPLANT_EATING_ORDER) != nullptr)
@@ -2888,6 +2930,7 @@ index 0000000..d7cbf38
 +	if (theBoard->mApp->mGameScene == GameScenes::SCENE_PLAYING)
 +	{
 +		UpdateShamans(theBoard);
++		Support::Update(theBoard);
 +		UpdateDancers(theBoard);
 +		UpdateBurns(theBoard);
 +		if (!gPolygon)
@@ -13038,6 +13081,118 @@ index 0000000..57f98fa
 +}
 +
 +#endif
+diff --git a/src/Lawn/Plant.cpp b/src/Lawn/Plant.cpp
+index dfb92f7..d0fe0f9 100644
+--- a/src/Lawn/Plant.cpp
++++ b/src/Lawn/Plant.cpp
+@@ -21,6 +21,7 @@
+ 
+ #include "Coin.h"
+ #include "Plant.h"
++#include "Support.h"
+ #include "Board.h"
+ #include "Zombie.h"
+ #include "Cutscene.h"
+@@ -132,6 +133,8 @@ void Plant::PlantInitialize(int theGridX, int theGridY, SeedType theSeedType, Se
+ 	mSeedType = theSeedType;
+ 	mImitaterType = theImitaterType;
+ 	mPlantHealth = 300;
++	mRage = 0;
++	mRageTick = 0;
+ 	mDoSpecialCountdown = 0;
+ 	mDisappearCountdown = 200;
+ 	mStateCountdown = 0;
+@@ -694,7 +697,7 @@ void Plant::DoRowAreaDamage(int theDamage, unsigned int theDamageFlags)
+ 			Rect aZombieRect = aZombie->GetZombieRect();
+ 			if (GetRectOverlap(aAttackRect, aZombieRect) > 0)
+ 			{
+-				int aDamage = theDamage;
++				int aDamage = theDamage * (2 + mRage) / 2;
+ 				if ((aZombie->mZombieType == ZombieType::ZOMBIE_ZAMBONI || aZombie->mZombieType == ZombieType::ZOMBIE_CATAPULT) &&
+ 					(TestBit(theDamageFlags, DamageFlags::DAMAGE_SPIKE)))
+ 				{
+@@ -930,6 +933,7 @@ void Plant::StarFruitFire()
+ 		Projectile* aProjectile = mBoard->AddProjectile(mX + 25, mY + 25, mRenderOrder - 1, mRow, ProjectileType::PROJECTILE_STAR);
+ 		aProjectile->mDamageRangeFlags = GetDamageRangeFlags(PlantWeapon::WEAPON_PRIMARY);
+ 		aProjectile->mMotionType = ProjectileMotion::MOTION_STAR;
++		aProjectile->mRage = mRage;
+ 
+ 		switch (i)
+ 		{
+@@ -2513,7 +2517,7 @@ void Plant::UpdateBowling()
+ 
+ void Plant::UpdateAbilities()
+ {
+-	if (!IsInPlay())
++	if (!IsInPlay() || Support::HoldsFuse(this))
+ 		return;
+ 
+ 	if (mState == PlantState::STATE_DOINGSPECIAL || mSquished)
+@@ -2681,6 +2685,14 @@ void Plant::UpdateReanimColor()
+ 		aColorOverride = Color(255, 255, 255);
+ 	}
+ 
++	if (mRage >= 3)
++	{
++		const float aWave = 0.5f + 0.5f * std::sin(mApp->mAppCounter * 0.09f);
++		aColorOverride = Color(255, 50 + static_cast<int>(140 * aWave), 20);
++	}
++	else if (mRage > 0)
++		aColorOverride = mRage == 1 ? Color(255, 105, 105) : Color(255, 70, 70);
++
+ 	aBodyReanim->mColorOverride = aColorOverride;
+ 
+ 	if (mHighlighted)
+@@ -2788,6 +2800,15 @@ void Plant::UpdateReanim()
+ 		aOffsetY += 80.0f - 80.0f * aScaleFactor;
+ 	}
+ 
++	if (mRage > 0)
++	{
++		const float aGrow = mRage >= 3 ? 1.3f : 1.15f;
++		aScaleX *= aGrow;
++		aScaleY *= aGrow;
++		aOffsetX -= 40.0f * (aGrow - 1.0f);
++		aOffsetY -= 70.0f * (aGrow - 1.0f);
++	}
++
+ 	aBodyReanim->Update();
+ 
+ 	if (mSeedType == SeedType::SEED_LEFTPEATER)
+@@ -2868,6 +2889,11 @@ void Plant::Update()
+ 	if (doUpdate)
+ 	{
+ 		UpdateAbilities();
++		// rage: extra ability ticks = faster shooting, sun and digestion (+50%, +75%, +100%)
++		if (mRage > 0 && !mDead && ++mRageTick % 4 < (mRage >= 3 ? 4 : mRage + 1))
++			UpdateAbilities();
++		if (mDead)
++			return;
+ 		Animate();
+ 
+ 		if (mPlantHealth < 0)
+@@ -4678,6 +4704,7 @@ void Plant::Fire(Zombie* theTargetZombie, int theRow, PlantWeapon thePlantWeapon
+ 
+ 	Projectile* aProjectile = mBoard->AddProjectile(aOriginX, aOriginY, mRenderOrder - 1, theRow, aProjectileType);
+ 	aProjectile->mDamageRangeFlags = GetDamageRangeFlags(thePlantWeapon);
++	aProjectile->mRage = mRage;
+ 
+ 	if (mSeedType == SeedType::SEED_CABBAGEPULT || mSeedType == SeedType::SEED_KERNELPULT ||
+ 		mSeedType == SeedType::SEED_MELONPULT || mSeedType == SeedType::SEED_WINTERMELON)
+diff --git a/src/Lawn/Plant.h b/src/Lawn/Plant.h
+index a6afb40..cea249d 100644
+--- a/src/Lawn/Plant.h
++++ b/src/Lawn/Plant.h
+@@ -204,6 +204,9 @@ public:
+ 	int32_t                 mBlinkCountdown;
+ 	int32_t                 mRecentlyEatenCountdown;
+ 	int32_t                 mEatenFlashCountdown;
++	int32_t                 mRage = 0;            // fed by a hypnotized shaman
++	int32_t                 mBaseMaxHealth = 0;
++	int32_t                 mRageTick = 0;
+ 	int32_t                 mBeghouledFlashCountdown;
+ 	float                   mShakeOffsetX;
+ 	float                   mShakeOffsetY;
 diff --git a/src/Lawn/Polygon.cpp b/src/Lawn/Polygon.cpp
 new file mode 100644
 index 0000000..91f85de
@@ -13445,6 +13600,50 @@ index 0000000..20a4884
 +}
 +
 +#endif
+diff --git a/src/Lawn/Projectile.cpp b/src/Lawn/Projectile.cpp
+index 10ba168..5bceab7 100644
+--- a/src/Lawn/Projectile.cpp
++++ b/src/Lawn/Projectile.cpp
+@@ -66,6 +66,7 @@ void Projectile::ProjectileInitialize(int theX, int theY, int theRenderOrder, in
+ {
+ 	int aGridX = mBoard->PixelToGridXKeepOnBoard(theX, theY);
+ 	mProjectileType = theProjectileType;
++	mRage = 0;
+ 	mPosX = theX;
+ 	mPosY = theY;
+ 	mPosZ = 0.0f;
+@@ -474,8 +475,8 @@ void Projectile::DoSplashDamage(Zombie* theZombie)
+ 		}
+ 	}
+ 
+-	int aOriginalDamage = aProjectileDef.mDamage;
+-	int aSplashDamage = aProjectileDef.mDamage / 3;
++	int aOriginalDamage = aProjectileDef.mDamage * (2 + mRage) / 2;
++	int aSplashDamage = aOriginalDamage / 3;
+ 	int aMaxSplashDamageAmount = aOriginalDamage * 7;
+ 	if (mProjectileType == ProjectileType::PROJECTILE_FIREBALL)
+ 	{
+@@ -838,7 +839,7 @@ void Projectile::DoImpact(Zombie* theZombie)
+ 	else if (theZombie)
+ 	{
+ 		unsigned int aDamageFlags = GetDamageFlags(theZombie);
+-		theZombie->TakeDamage(GetProjectileDef().mDamage, aDamageFlags);
++		theZombie->TakeDamage(GetProjectileDef().mDamage * (2 + mRage) / 2, aDamageFlags);
+ 	}
+ 
+ 	float aLastPosX = mPosX - mVelX;
+diff --git a/src/Lawn/Projectile.h b/src/Lawn/Projectile.h
+index bc65124..a2b1c39 100644
+--- a/src/Lawn/Projectile.h
++++ b/src/Lawn/Projectile.h
+@@ -74,6 +74,7 @@ public:
+ 	int32_t                 mCobTargetRow;
+ 	ZombieID                mTargetZombieID;
+ 	int32_t                 mLastPortalX;
++	int32_t                 mRage = 0;      // damage bonus from a fed plant
+ 
+ public:
+ 	Projectile();
 diff --git a/src/Lawn/SeedPacket.cpp b/src/Lawn/SeedPacket.cpp
 index e660b56..c53acf1 100644
 --- a/src/Lawn/SeedPacket.cpp
@@ -13486,6 +13685,862 @@ index e660b56..c53acf1 100644
  		mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ZOMBIQUARIUM || mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_LAST_STAND ||
  		mApp->IsIZombieLevel() || mApp->IsScaryPotterLevel() || mApp->IsWhackAZombieLevel() || (mApp->IsSurvivalMode() && mBoard->mChallenge->mSurvivalStage > 0))
  		return;
+diff --git a/src/Lawn/Support.cpp b/src/Lawn/Support.cpp
+new file mode 100644
+index 0000000..f1d071a
+--- /dev/null
++++ b/src/Lawn/Support.cpp
+@@ -0,0 +1,822 @@
++#include <algorithm>
++#include <cmath>
++#include <vector>
++
++#include "Support.h"
++#include "Board.h"
++#include "Coin.h"
++#include "CursorObject.h"
++#include "GiftZombie.h"
++#include "GridItem.h"
++#include "ModZombies.h"
++#include "Plant.h"
++#include "Polygon.h"
++#include "Zombie.h"
++#include "System/ReanimationLawn.h"
++#include "../LawnApp.h"
++#include "../Resources.h"
++#include "../SexyAppFramework/graphics/Graphics.h"
++#include "../SexyAppFramework/sound/SoundManager.h"
++#include "../PvzpLib/PvzpCommon.h"
++#include "../PvzpLib/PvzpFoley.h"
++
++using namespace Sexy;
++
++namespace
++{
++enum FxType { FX_FIREBALL, FX_FIRE, FX_FALL_SQUASH, FX_STAR, FX_BIGSTAR, FX_GHOST, FX_PUFF, FX_DOOM };
++struct Fx { FxType type; float x, y, tx, ty; int age, life, row; unsigned int target; };
++
++std::vector<Fx> gFx;
++std::vector<unsigned int> gBlown;       // zombies being carried off by the wind
++std::vector<unsigned int> gSick;        // zombies poisoned by garlic
++int gClock = 0;
++unsigned int gSelected = 0;             // hypnotized shaman waiting for a target
++int gSelectTime = 0;
++int gMines = 0, gMineTimer = 0;
++int gStars = 0;                         // ticks left of the starfall
++int gNextGrave = 2500;
++
++bool Alive(Zombie* z) { return z && !z->mDead && !z->IsDeadOrDying(); }
++bool Enemy(Zombie* z) { return Alive(z) && !z->mMindControlled; }
++unsigned int IdOf(Board* b, Zombie* z) { return static_cast<unsigned int>(b->ZombieGetID(z)); }
++unsigned int IdOf(Board* b, Plant* p) { return static_cast<unsigned int>(b->mPlants.DataArrayGetID(p)); }
++Zombie* ZombieById(Board* b, unsigned int id) { return id ? b->mZombies.DataArrayTryToGet(id) : nullptr; }
++Plant* PlantById(Board* b, unsigned int id) { return id ? b->mPlants.DataArrayTryToGet(id) : nullptr; }
++
++int Slots(Zombie* theShaman) { return theShaman->mPhase >= 3 ? 3 : 1; }
++
++bool Near(Zombie* theShaman, float x, float y)
++{
++	const float dx = theShaman->mPosX + 55 - x, dy = theShaman->mPosY + 70 - y;
++	return dx * dx + dy * dy <= Support::LINK_RANGE * Support::LINK_RANGE;
++}
++
++std::vector<Zombie*> Enemies(Board* b)
++{
++	std::vector<Zombie*> aList;
++	for (Zombie* z : b->mZombies)
++		if (Enemy(z) && z->mPosX < 800.0f)
++			aList.push_back(z);
++	return aList;
++}
++
++void PlaySound(LawnApp* theApp, const char* theName)
++{
++	const intptr_t anId = theApp->mSoundManager->LoadSound(theName);
++	if (anId >= 0)
++		theApp->PlaySample(anId);
++}
++
++// the bomber's explosion: shockwave, fireball, screen shake
++void Boom(Board* b, float x, float y)
++{
++	Gift::StartWave(x, y);
++	b->mApp->PlayFoley(FoleyType::FOLEY_EXPLOSION);
++}
++
++void Kill(Zombie* z, bool theBurn)
++{
++	if (z->mZombieType == ZombieType::ZOMBIE_BOSS)
++		z->TakeDamage(3000, 0U);
++	else if (theBurn)
++		z->ApplyBurn();
++	else
++		z->DieWithLoot();
++}
++
++void BurnRows(Board* b, int theFirst, int theLast)
++{
++	for (Zombie* z : Enemies(b))
++		if (z->mRow >= theFirst && z->mRow <= theLast)
++			Kill(z, true);
++}
++
++float RowY(Board* b, int theRow) { return static_cast<float>(b->GridToPixelY(4, theRow) + 40); }
++
++void AddFire(float x, float y, int theLife)
++{
++	gFx.push_back({ FX_FIRE, x, y, 0, 0, 0, theLife, 0, 0 });
++}
++
++bool HasUltimate(SeedType theType)
++{
++	switch (theType)
++	{
++	case SeedType::SEED_CHERRYBOMB: case SeedType::SEED_JALAPENO: case SeedType::SEED_BLOVER:
++	case SeedType::SEED_POTATOMINE: case SeedType::SEED_TORCHWOOD: case SeedType::SEED_DOOMSHROOM:
++	case SeedType::SEED_GARLIC: case SeedType::SEED_STARFRUIT: case SeedType::SEED_SQUASH:
++	case SeedType::SEED_CHOMPER:
++		return true;
++	default:
++		return false;
++	}
++}
++
++void Ultimate(Board* b, Zombie* theShaman, Plant* p)
++{
++	const int aRow = p->mRow;
++	const float x = p->mX + 40.0f, y = p->mY + 40.0f;
++	const int aLastRow = b->StageHasPool() ? 5 : 4;
++	switch (p->mSeedType)
++	{
++	case SeedType::SEED_CHERRYBOMB:
++		for (int r = std::max(0, aRow - 1); r <= std::min(aLastRow, aRow + 1); r++)
++		{
++			BurnRows(b, r, r);
++			for (int i = 0; i < 3; i++)
++				Boom(b, 150.0f + i * 250.0f, RowY(b, r));
++		}
++		p->Die();
++		break;
++
++	case SeedType::SEED_JALAPENO:
++	{
++		b->DoFwoosh(aRow);
++		BurnRows(b, aRow, aRow);
++		// the second leg of the L: up the last column from the end of the burning row
++		for (Zombie* z : Enemies(b))
++			if (z->mRow < aRow && z->mPosX + 60 >= b->GridToPixelX(8, z->mRow) - 20)
++				Kill(z, true);
++		for (int r = 0; r < aRow; r++)
++			AddFire(b->GridToPixelX(8, r) + 40.0f, b->GridToPixelY(8, r) + 70.0f, 200);
++		b->mApp->PlayFoley(FoleyType::FOLEY_JALAPENO_IGNITE);
++		p->Die();
++		break;
++	}
++
++	case SeedType::SEED_BLOVER:
++		for (Zombie* z : Enemies(b))
++			if (z->mRow == aRow && z->mZombieType != ZombieType::ZOMBIE_BOSS)
++				gBlown.push_back(IdOf(b, z));
++		b->mApp->PlaySample(SOUND_BLOVER);
++		b->mFogBlownCountDown = 4000;
++		p->Die();
++		break;
++
++	case SeedType::SEED_POTATOMINE:
++		for (Zombie* z : Enemies(b))
++			if (z->mRow == aRow && std::fabs(z->mPosX + 60 - x) < 110)
++				Kill(z, true);
++		Boom(b, x, y);
++		gMines += 6;
++		gMineTimer = 70;
++		p->Die();
++		break;
++
++	case SeedType::SEED_TORCHWOOD:
++		// the tree stays, the fireball flies to the middle of the lawn
++		gFx.push_back({ FX_FIREBALL, x, y - 20, b->GridToPixelX(4, 2) + 40.0f, RowY(b, 2), 0, 90, 0, 0 });
++		b->mApp->PlayFoley(FoleyType::FOLEY_JALAPENO_IGNITE);
++		break;
++
++	case SeedType::SEED_DOOMSHROOM:
++		for (Zombie* z : b->mZombies)
++			if (Alive(z) && z != theShaman)
++				Kill(z, true);
++		for (Plant* aPlant : b->mPlants)
++			if (!aPlant->mDead)
++				aPlant->Die();
++		for (int i = 0; i < 3; i++)
++			for (int j = 0; j < 2; j++)
++				Gift::StartWave(150.0f + i * 270.0f, 190.0f + j * 250.0f);
++		b->mApp->AddPvzpParticle(400.0f, 300.0f, Board::MakeRenderOrder(RenderLayer::RENDER_LAYER_TOP, 0, 0), ParticleEffect::PARTICLE_DOOM);
++		b->mApp->PlaySample(SOUND_DOOMSHROOM);
++		gFx.push_back({ FX_DOOM, 420.0f, 380.0f, 0, 0, 0, 260, 0, 0 });
++		break;
++
++	case SeedType::SEED_GARLIC:
++	{
++		std::vector<Zombie*> aList = Enemies(b);
++		for (int i = 0; i < 4 && !aList.empty(); i++)
++		{
++			const int n = Sexy::Rand(static_cast<int>(aList.size()));
++			aList[n]->mStink = true;
++			gSick.push_back(IdOf(b, aList[n]));
++			gFx.push_back({ FX_PUFF, aList[n]->mPosX + 55, aList[n]->mPosY + 70, 0, 0, 0, 70, 0, 0 });
++			aList.erase(aList.begin() + n);
++		}
++		PlaySound(b->mApp, "mods/support/fart");
++		p->Die();
++		break;
++	}
++
++	case SeedType::SEED_STARFRUIT:
++		gStars = 320;
++		break;
++
++	case SeedType::SEED_SQUASH:
++	{
++		std::vector<Zombie*> aList = Enemies(b);
++		for (int i = 0; i < 8 && !aList.empty(); i++)
++		{
++			const int n = Sexy::Rand(static_cast<int>(aList.size()));
++			gFx.push_back({ FX_FALL_SQUASH, aList[n]->mPosX + 20, -100.0f - i * 70, aList[n]->mPosX + 20, aList[n]->mPosY + 30,
++				0, 60 + i * 12, 0, IdOf(b, aList[n]) });
++			aList.erase(aList.begin() + n);
++		}
++		p->Die();
++		break;
++	}
++
++	case SeedType::SEED_CHOMPER:
++		for (Zombie* z : b->mZombies)
++			z->mGhostBitten = false;
++		PlaySound(b->mApp, "mods/support/roar");
++		for (int r = 0; r <= aLastRow; r++)
++			for (int i = 0; i < 3; i++)
++				gFx.push_back({ FX_GHOST, -80.0f - i * 110 - r * 13, RowY(b, r) - 60, 0, 0, 0, 260, r, 0 });
++		break;
++
++	default:
++		return;
++	}
++	theShaman->DieNoLoot();   // one use only, for balance
++}
++
++void UpdateLinks(Board* b)
++{
++	// desired rage per plant, then apply in one pass
++	std::vector<std::pair<Plant*, int>> aFed;
++	struct Use { Zombie* shaman; Plant* plant; };
++	std::vector<Use> aUses;
++
++	for (Zombie* s : b->mZombies)
++	{
++		if (!Alive(s) || !s->mMindControlled || !s->mHasHead || !s->IsModFile("shaman"))
++			continue;
++		bool aFeeding = false;
++		for (int i = 0; i < 3; i++)
++		{
++			Plant* p = PlantById(b, s->mPlantTargets[i]);
++			if (p == nullptr || p->mDead || !Near(s, p->mX + 40.0f, p->mY + 40.0f))
++			{
++				s->mPlantTargets[i] = 0;
++				continue;
++			}
++			if (HasUltimate(p->mSeedType))
++			{
++				aUses.push_back({ s, p });
++				break;
++			}
++			aFeeding = true;
++			aFed.push_back({ p, s->mPhase });
++		}
++		// zombie links already count for the phase timer in the shaman update
++		bool aHasZombie = s->mTargets[0] || s->mTargets[1] || s->mTargets[2];
++		if (aFeeding && !aHasZombie)
++			s->mFeed++;
++	}
++
++	for (Plant* p : b->mPlants)
++	{
++		if (p->mDead)
++			continue;
++		int aLevel = 0;
++		for (const auto& f : aFed)
++			if (f.first == p)
++				aLevel = std::max(aLevel, f.second);
++		Support::SetRage(p, aLevel);
++	}
++
++	for (const Use& u : aUses)
++		if (Alive(u.shaman) && !u.plant->mDead)
++			Ultimate(b, u.shaman, u.plant);
++}
++
++void UpdateEffects(Board* b)
++{
++	for (unsigned int anId : gBlown)
++		if (Zombie* z = ZombieById(b, anId))
++			if (!z->mDead)
++			{
++				z->mPosX += 12.0f;
++				z->mAltitude += 1.0f;
++				if (z->mPosX > 850.0f)
++					z->DieWithLoot();
++			}
++	std::erase_if(gBlown, [b](unsigned int id) { Zombie* z = ZombieById(b, id); return !z || z->mDead; });
++
++	if (gClock % 50 == 0)
++	{
++		for (unsigned int anId : gSick)
++		{
++			Zombie* z = ZombieById(b, anId);
++			if (!Alive(z))
++				continue;
++			const float x = z->mPosX, y = z->mPosY;
++			for (Zombie* n : Enemies(b))
++				if (n != z && !n->mStink && std::fabs(n->mPosX - x) < 90 && std::fabs(n->mPosY - y) < 110)
++					n->TakeDamage(20, 0U);
++			z->TakeDamage(40, 0U);
++			gFx.push_back({ FX_PUFF, x + 55, y + 80, 0, 0, 0, 70, 0, 0 });
++			if (gClock % 150 == 0)
++				PlaySound(b->mApp, "mods/support/fart");
++		}
++		std::erase_if(gSick, [b](unsigned int id) { return !Alive(ZombieById(b, id)); });
++	}
++
++	if (gMines > 0 && --gMineTimer <= 0)
++	{
++		gMineTimer = 70;
++		std::vector<Zombie*> aList = Enemies(b);
++		if (!aList.empty())
++		{
++			Zombie* z = aList[Sexy::Rand(static_cast<int>(aList.size()))];
++			Boom(b, z->mPosX + 60, z->mPosY + 70);
++			Kill(z, true);
++			gMines--;
++		}
++	}
++
++	if (gStars > 0)
++	{
++		gStars--;
++		if (gStars > 100 && gStars % 5 == 0)
++		{
++			const float tx = 60.0f + Sexy::Rand(700);
++			gFx.push_back({ FX_STAR, tx + 250, -40.0f, tx, 120.0f + Sexy::Rand(420), 0, 50, 0, 0 });
++		}
++		if (gStars > 100 && gStars % 50 == 0)
++			for (Zombie* z : Enemies(b))
++				z->TakeDamage(80, 0U);
++		if (gStars == 100)
++			gFx.push_back({ FX_BIGSTAR, 700.0f, -150.0f, 400.0f, 330.0f, 0, 100, 0, 0 });
++		for (Plant* p : b->mPlants)
++			if (!p->mDead && gStars % 40 == 0)
++				p->mEatenFlashCountdown = 25;
++	}
++
++	std::vector<Fx> aNew;
++	for (Fx& f : gFx)
++	{
++		f.age++;
++		switch (f.type)
++		{
++		case FX_FIREBALL:
++			if (f.age == f.life)
++			{
++				Boom(b, f.tx, f.ty);
++				const int aLastRow = b->StageHasPool() ? 4 : 3;
++				for (int r = 1; r <= aLastRow; r++)
++					for (int c = 3; c <= 5; c++)
++						aNew.push_back({ FX_FIRE, b->GridToPixelX(c, r) + 40.0f, b->GridToPixelY(c, r) + 75.0f, 1.0f, 0, 0, 500, r, 0 });
++				for (Zombie* z : Enemies(b))
++					if (z->mRow >= 1 && z->mRow <= aLastRow && z->mPosX + 60 > b->GridToPixelX(3, z->mRow) && z->mPosX + 60 < b->GridToPixelX(5, z->mRow) + 80)
++						z->TakeDamage(400, 0U);
++			}
++			break;
++
++		case FX_FIRE:
++			// tx != 0 marks fire that hurts whoever stands in it
++			if (f.tx != 0 && f.age % 25 == 0)
++				for (Zombie* z : Enemies(b))
++					if (z->mRow == f.row && std::fabs(z->mPosX + 60 - f.x) < 40)
++						z->TakeDamage(60, 0U);
++			break;
++
++		case FX_FALL_SQUASH:
++		{
++			Zombie* z = ZombieById(b, f.target);
++			if (Alive(z) && f.age < f.life)
++			{
++				f.tx = z->mPosX + 20;
++				f.ty = z->mPosY + 30;
++			}
++			if (f.age == f.life)
++			{
++				if (Alive(z))
++					Kill(z, false);
++				b->mApp->PlayFoley(FoleyType::FOLEY_THUMP);
++				b->ShakeBoard(1, 4);
++			}
++			break;
++		}
++
++		case FX_BIGSTAR:
++			if (f.age == f.life)
++			{
++				Boom(b, f.tx, f.ty);
++				Gift::StartBlast(f.tx, f.ty, true);
++				for (Zombie* z : Enemies(b))
++					z->TakeDamage(500, 0U);
++				for (Plant* p : b->mPlants)
++					if (!p->mDead)
++					{
++						p->mPlantHealth = p->mPlantMaxHealth;
++						p->mEatenFlashCountdown = 80;
++					}
++			}
++			break;
++
++		case FX_GHOST:
++		{
++			const float aBefore = f.x;
++			f.x += 6.0f;
++			for (Zombie* z : Enemies(b))
++			{
++				const float aMid = z->mPosX + 55;
++				if (z->mRow != f.row || z->mGhostBitten || aMid <= aBefore + 40 || aMid > f.x + 40)
++					continue;
++				z->mGhostBitten = true;
++				if (Sexy::Rand(100) >= 75)
++					continue;          // most are picked, not all
++				if (Sexy::Rand(2) == 0)
++					Kill(z, false);
++				else
++					z->TakeDamage(300, 0U);
++				b->mApp->PlayFoley(FoleyType::FOLEY_BIGCHOMP);
++			}
++			break;
++		}
++
++		default:
++			break;
++		}
++	}
++	std::erase_if(gFx, [](const Fx& f) { return f.age >= f.life; });
++	gFx.insert(gFx.end(), aNew.begin(), aNew.end());
++}
++
++// a random zombie from the game or from mods/
++void RaiseRandom(Board* b, int theCol, int theRow)
++{
++	const bool aLate = b->mCurrentWave > b->mNumWaves / 2;
++	auto Fits = [&](ZombieType t)
++	{
++		switch (t)
++		{
++		case ZombieType::ZOMBIE_BOSS: case ZombieType::ZOMBIE_BUNGEE: case ZombieType::ZOMBIE_BOBSLED:
++		case ZombieType::ZOMBIE_ZAMBONI: case ZombieType::ZOMBIE_CATAPULT:
++			return false;
++		case ZombieType::ZOMBIE_GARGANTUAR: case ZombieType::ZOMBIE_REDEYE_GARGANTUAR:
++			return aLate;
++		default:
++			return !Board::IsZombieTypePoolOnly(t);
++		}
++	};
++	std::vector<std::pair<ZombieType, const ModZombie*>> aList;
++	for (int i = 0; i < static_cast<int>(ZombieType::NUM_ZOMBIE_TYPES); i++)
++		if (Fits(static_cast<ZombieType>(i)))
++			aList.push_back({ static_cast<ZombieType>(i), nullptr });
++	for (const ModZombie& aMod : Mods::All())
++		if (Fits(aMod.base))
++			aList.push_back({ aMod.base, &aMod });
++	const auto& aPick = aList[Sexy::Rand(static_cast<int>(aList.size()))];
++
++	Zombie* z = b->AddZombieInRow(aPick.first, theRow, b->mCurrentWave, false);
++	if (!z)
++		return;
++	if (aPick.second)
++		Mods::Apply(z, *aPick.second);
++	if (z->mZombiePhase == ZombiePhase::PHASE_ZOMBIE_NORMAL)
++		z->RiseFromGrave(theCol, theRow);
++	else
++	{
++		// vaulters, diggers, balloons and the like cannot play the rising animation
++		z->mPosX = static_cast<float>(b->GridToPixelX(theCol, theRow) - 25);
++		b->mApp->AddPvzpParticle(z->mPosX + 60, z->mPosY + 110, Board::MakeRenderOrder(RenderLayer::RENDER_LAYER_PARTICLE, theRow, 0), ParticleEffect::PARTICLE_ZOMBIE_RISE);
++	}
++}
++
++void UpdateGraves(Board* b)
++{
++	for (GridItem* g : b->mGridItems)
++	{
++		if (g->mDead || g->mGridItemType != GridItemType::GRIDITEM_GRAVESTONE || g->mGridItemState != GridItemState::GRIDITEM_STATE_BATTLE_GRAVE)
++			continue;
++		g->mGridItemCounter++;       // the counter is saved, so a loaded game carries on
++		if (g->mGridItemCounter == 500)
++			RaiseRandom(b, g->mGridX, g->mGridY);
++		else if (g->mGridItemCounter >= 900)
++			g->GridItemDie();
++	}
++
++	LawnApp* aApp = b->mApp;
++	if (Poly::Active() || !(aApp->IsAdventureMode() || aApp->IsSurvivalMode()) || aApp->IsScaryPotterLevel() ||
++		aApp->IsWallnutBowlingLevel() || aApp->IsWhackAZombieLevel() || aApp->IsFinalBossLevel())
++		return;
++	if (b->mCurrentWave < 2 || b->mCurrentWave >= b->mNumWaves || b->HasLevelAwardDropped() || --gNextGrave > 0)
++		return;
++	gNextGrave = 2500 + Sexy::Rand(2000);
++
++	std::vector<std::pair<int, int>> aCells;
++	for (int r = 0; r < (b->StageHasPool() ? 6 : 5); r++)
++	{
++		if (b->mPlantRow[r] != PlantRowType::PLANTROW_NORMAL && b->mPlantRow[r] != PlantRowType::PLANTROW_HIGH_GROUND)
++			continue;
++		for (int c = 4; c < 9; c++)
++		{
++			bool aTaken = b->GetTopPlantAt(c, r, PlantPriority::TOPPLANT_ANY) != nullptr;
++			for (GridItem* g : b->mGridItems)
++				aTaken = aTaken || (!g->mDead && g->mGridX == c && g->mGridY == r);
++			if (!aTaken)
++				aCells.push_back({ c, r });
++		}
++	}
++	if (aCells.empty())
++		return;
++	const auto [c, r] = aCells[Sexy::Rand(static_cast<int>(aCells.size()))];
++	GridItem* aGrave = b->AddAGraveStone(c, r);
++	aGrave->mGridItemCounter = 1;
++	aGrave->mGridItemState = GridItemState::GRIDITEM_STATE_BATTLE_GRAVE;
++	aApp->PlayFoley(FoleyType::FOLEY_GRAVESTONE_RUMBLE);
++}
++
++void Glow(Graphics* g, float x, float y, float r, const Color& c)
++{
++	// soft round blob from stacked horizontal strips
++	g->SetColor(Color(c.mRed, c.mGreen, c.mBlue, c.mAlpha / 3));
++	for (int aPass = 0; aPass < 3; aPass++)
++	{
++		const float s = r * (1.0f - aPass * 0.28f);
++		for (float dy = -s; dy < s; dy += 3)
++		{
++			const float w = std::sqrt(std::max(0.0f, s * s - dy * dy));
++			g->FillRect(static_cast<int>(x - w), static_cast<int>(y + dy), static_cast<int>(w * 2), 3);
++		}
++	}
++}
++
++void Star(Graphics* g, float x, float y, float r, float theSpin)
++{
++	g->SetColor(Color(255, 230, 80));
++	for (int i = 0; i < 5; i++)
++	{
++		const float a = theSpin + i * 1.2566f;
++		for (float q = 0; q <= 1.0f; q += 0.12f)
++			Glow(g, x + std::cos(a) * r * q, y + std::sin(a) * r * q, r * 0.28f * (1.0f - q) + 2, Color(255, 230, 80, 255));
++	}
++}
++
++void Flames(Graphics* g, float x, float y, int theAge, float theFade)
++{
++	for (int i = 0; i < 16; i++)
++	{
++		const float q = std::fmod(theAge / 38.0f + i * 0.618f, 1.0f);
++		const float aX = x + std::sin(i * 2.4f + theAge * 0.07f) * 26 * (1.0f - q);
++		Glow(g, aX, y - q * 70, 15 * (1.0f - q) + 3, Color(255, static_cast<int>(230 - 200 * q), 20, static_cast<int>(210 * (1.0f - q) * theFade)));
++	}
++}
++}
++
++void Support::Reset()
++{
++	gFx.clear();
++	gBlown.clear();
++	gSick.clear();
++	gSelected = 0;
++	gMines = gStars = 0;
++	gNextGrave = 2500;
++}
++
++void Support::Update(Board* b)
++{
++	gClock++;
++	if (gSelected)
++	{
++		Zombie* s = ZombieById(b, gSelected);
++		if (!Alive(s) || !s->mMindControlled || --gSelectTime <= 0)
++			gSelected = 0;
++	}
++	UpdateLinks(b);
++	UpdateEffects(b);
++	UpdateGraves(b);
++}
++
++bool Support::HoldsFuse(Plant* p)
++{
++	if (!gSelected || !p->mBoard)
++		return false;
++	const SeedType t = p->mSeedType;
++	if (t != SeedType::SEED_CHERRYBOMB && t != SeedType::SEED_JALAPENO && t != SeedType::SEED_DOOMSHROOM &&
++		t != SeedType::SEED_BLOVER && t != SeedType::SEED_SQUASH)
++		return false;
++	Zombie* s = ZombieById(p->mBoard, gSelected);
++	return Alive(s) && Near(s, p->mX + 40.0f, p->mY + 40.0f);
++}
++
++void Support::SetRage(Plant* p, int theLevel)
++{
++	if (p->mRage == theLevel)
++		return;
++	if (p->mRage == 0)
++		p->mBaseMaxHealth = p->mPlantMaxHealth;
++	const int aNewMax = theLevel == 0 ? p->mBaseMaxHealth : theLevel == 1 ? p->mBaseMaxHealth * 3 / 2 : p->mBaseMaxHealth * (theLevel >= 3 ? 3 : 2);
++	if (p->mPlantMaxHealth > 0)
++		p->mPlantHealth = static_cast<int>(static_cast<long long>(p->mPlantHealth) * aNewMax / p->mPlantMaxHealth);
++	p->mPlantMaxHealth = aNewMax;
++	p->mRage = theLevel;
++}
++
++void Support::UnbuffAll(Board* b)
++{
++	for (Plant* p : b->mPlants)
++		if (!p->mDead)
++			SetRage(p, 0);
++}
++
++bool Support::MouseDown(Board* b, int x, int y, int theClickCount)
++{
++	if (b->mPaused || b->mApp->mGameScene != GameScenes::SCENE_PLAYING || b->mApp->GetDialogCount() > 0)
++		return false;
++	if (theClickCount < 0)
++	{
++		const bool aHad = gSelected != 0;
++		gSelected = 0;
++		return aHad;
++	}
++	if (b->mCursorObject->mCursorType != CursorType::CURSOR_TYPE_NORMAL || y < 80)
++		return false;
++	for (Coin* aCoin : b->mCoins)
++	{
++		HitResult aHit;
++		if (!aCoin->mDead && aCoin->MouseHitTest(x, y, &aHit))
++			return false;      // picking up sun comes first
++	}
++
++	auto Under = [&](Zombie* z)
++	{
++		Rect r = z->GetZombieRect();
++		return x >= r.mX - 15 && x < r.mX + r.mWidth + 15 && y >= r.mY - 10 && y < r.mY + r.mHeight;
++	};
++	for (Zombie* z : b->mZombies)
++		if (Alive(z) && z->mMindControlled && z->IsModFile("shaman") && Under(z))
++		{
++			const unsigned int anId = IdOf(b, z);
++			gSelected = gSelected == anId ? 0 : anId;
++			gSelectTime = 1500;
++			b->mApp->PlaySample(SOUND_TAP);
++			return true;
++		}
++
++	Zombie* s = ZombieById(b, gSelected);
++	if (!Alive(s))
++		return false;
++
++	auto Used = [&]()
++	{
++		int n = 0;
++		for (int i = 0; i < 3; i++)
++			n += (s->mTargets[i] != 0) + (s->mPlantTargets[i] != 0);
++		return n;
++	};
++	// toggles the link in one of the two lists; returns false when the shaman is out of slots
++	auto Toggle = [&](auto* theList, unsigned int theId)
++	{
++		for (int i = 0; i < 3; i++)
++			if (static_cast<unsigned int>(theList[i]) == theId)
++			{
++				theList[i] = 0;
++				return true;
++			}
++		if (Used() >= Slots(s))
++		{
++			if (Slots(s) > 1)
++				return false;
++			for (int i = 0; i < 3; i++)      // a single thread simply moves to the new target
++				s->mTargets[i] = s->mPlantTargets[i] = 0;
++		}
++		for (int i = 0; i < 3; i++)
++			if (theList[i] == 0)
++			{
++				theList[i] = theId;
++				return true;
++			}
++		return false;
++	};
++
++	bool aDone = false;
++	for (Zombie* z : b->mZombies)
++		if (z != s && Alive(z) && z->mMindControlled && !z->IsModFile("shaman") && Under(z))
++		{
++			aDone = Near(s, z->mPosX + 55, z->mPosY + 70) && Toggle(s->mTargets, IdOf(b, z));
++			b->mApp->PlaySample(aDone ? SOUND_PLANT : SOUND_BUZZER);
++			return true;
++		}
++
++	const int aCol = b->PixelToGridX(x, y), aRow = b->PixelToGridY(x, y);
++	Plant* p = (aCol >= 0 && aRow >= 0) ? b->GetTopPlantAt(aCol, aRow, PlantPriority::TOPPLANT_EATING_ORDER) : nullptr;
++	if (!p && aCol >= 0 && aRow >= 0)
++		p = b->GetTopPlantAt(aCol, aRow, PlantPriority::TOPPLANT_ANY);
++	if (!p)
++		return false;
++	aDone = Near(s, p->mX + 40.0f, p->mY + 40.0f) && Toggle(s->mPlantTargets, IdOf(b, p));
++	b->mApp->PlaySample(aDone ? SOUND_PLANT : SOUND_BUZZER);
++	if (aDone && HasUltimate(p->mSeedType))
++		gSelected = 0;
++	return true;
++}
++
++void Support::Draw(Graphics* g, Board* b)
++{
++	const int aOldMode = g->mDrawMode;
++	for (Zombie* s : b->mZombies)
++	{
++		if (!Alive(s) || !s->mMindControlled || !s->IsModFile("shaman"))
++			continue;
++		const float x = s->mPosX + 55, y = s->mPosY + 55;
++		g->SetDrawMode(Graphics::DRAWMODE_ADDITIVE);
++		for (int i = 0; i < 3; i++)
++		{
++			Plant* p = PlantById(b, s->mPlantTargets[i]);
++			if (!p || p->mDead)
++				continue;
++			for (int k = 0; k <= 24; k++)
++			{
++				const float q = k / 24.0f, aBend = std::sin(3.14159f * q);
++				Glow(g, x + (p->mX + 40 - x) * q, y + (p->mY + 40 - y) * q - 45 * aBend + 6 * aBend * std::sin(q * 14 - gClock * 0.12f),
++					3.0f + s->mPhase * 2, Color(255, 40, 40, 190));
++			}
++		}
++		if (IdOf(b, s) == gSelected)
++		{
++			// selection marker and the range the threads can reach
++			g->SetColor(Color(255, 220, 60, 200));
++			for (int k = 0; k < 90; k += 2)
++			{
++				const float a = k * 0.0698f, a2 = (k + 1) * 0.0698f;
++				g->DrawLine(static_cast<int>(x + std::cos(a) * LINK_RANGE), static_cast<int>(y + 15 + std::sin(a) * LINK_RANGE),
++					static_cast<int>(x + std::cos(a2) * LINK_RANGE), static_cast<int>(y + 15 + std::sin(a2) * LINK_RANGE));
++			}
++			Glow(g, x, s->mPosY - 5 + 5 * std::sin(gClock * 0.1f), 9, Color(255, 220, 60, 255));
++		}
++		g->SetDrawMode(aOldMode);
++	}
++
++	for (const Fx& f : gFx)
++	{
++		const float q = static_cast<float>(f.age) / f.life;
++		const float x = f.x + (f.tx - f.x) * q, y = f.y + (f.ty - f.y) * q;
++		g->SetDrawMode(Graphics::DRAWMODE_ADDITIVE);
++		switch (f.type)
++		{
++		case FX_FIREBALL:
++		{
++			const float aArc = 180 * std::sin(3.14159f * q);
++			for (int k = 0; k < 14; k++)
++			{
++				const float p = std::max(0.0f, q - k * 0.018f);
++				Glow(g, f.x + (f.tx - f.x) * p, f.y + (f.ty - f.y) * p - 180 * std::sin(3.14159f * p), 34.0f - k * 2,
++					Color(255, 200 - k * 13, 20, 230 - k * 14));
++			}
++			Glow(g, x, y - aArc, 16, Color(255, 250, 200, 255));
++			break;
++		}
++		case FX_FIRE:
++			Flames(g, f.x, f.y, f.age + static_cast<int>(f.x), std::min(1.0f, (f.life - f.age) / 60.0f));
++			break;
++		case FX_STAR:
++			for (int k = 0; k < 8; k++)
++				Glow(g, x + k * 9, y - k * 11, 8.0f - k, Color(255, 200, 80, 200 - k * 22));
++			Star(g, x, y, 16, f.age * 0.2f);
++			break;
++		case FX_BIGSTAR:
++			Glow(g, x, y, 110, Color(255, 210, 90, 160));
++			Star(g, x, y, 70, f.age * 0.08f);
++			break;
++		case FX_PUFF:
++			g->SetDrawMode(Graphics::DRAWMODE_NORMAL);
++			for (int k = 0; k < 7; k++)
++				Glow(g, f.x + std::cos(k * 0.9f) * 45 * q, f.y + std::sin(k * 0.9f) * 25 * q - 30 * q, 10 + 18 * q,
++					Color(110, 200, 40, static_cast<int>(150 * (1.0f - q))));
++			break;
++		case FX_DOOM:
++		{
++			if (f.age < 80)
++			{
++				g->SetColor(Color(255, 245, 220, 255 * (80 - f.age) / 80));
++				g->FillRect(-100, -100, 1100, 900);
++			}
++			g->SetDrawMode(Graphics::DRAWMODE_NORMAL);
++			const float aRise = std::min(1.0f, f.age / 90.0f);
++			const int aAlpha = static_cast<int>(230 * std::min(1.0f, (f.life - f.age) / 80.0f));
++			for (int k = 0; k < 9; k++)
++				Glow(g, f.x + std::sin(k * 2.1f) * 12, f.y - k * 28 * aRise, 55, Color(120, 60, 90, aAlpha));
++			for (int k = 0; k < 14; k++)
++				Glow(g, f.x + std::cos(k * 0.45f) * 170 * aRise, f.y - 260 * aRise + std::sin(k * 0.9f) * 45, 80, Color(k % 2 ? 190 : 255, k % 2 ? 70 : 140, 60, aAlpha));
++			break;
++		}
++		case FX_GHOST:
++		case FX_FALL_SQUASH:
++		{
++			g->SetDrawMode(Graphics::DRAWMODE_NORMAL);
++			Graphics aCopy(*g);
++			aCopy.SetColorizeImages(true);
++			if (f.type == FX_GHOST)
++			{
++				aCopy.SetColor(Color(150, 220, 255, 130));
++				b->mApp->mReanimatorCache->DrawCachedPlant(&aCopy, f.x, f.y + 8 * std::sin(f.age * 0.2f + f.row), SeedType::SEED_CHOMPER, DrawVariation::VARIATION_NORMAL);
++			}
++			else
++			{
++				aCopy.SetColor(Color(255, 255, 255, 255));
++				const float p = q * q;
++				b->mApp->mReanimatorCache->DrawCachedPlant(&aCopy, f.tx, f.y + (f.ty - f.y) * p, SeedType::SEED_SQUASH, DrawVariation::VARIATION_NORMAL);
++			}
++			break;
++		}
++		}
++		g->SetDrawMode(aOldMode);
++	}
++}
+diff --git a/src/Lawn/Support.h b/src/Lawn/Support.h
+new file mode 100644
+index 0000000..641eca7
+--- /dev/null
++++ b/src/Lawn/Support.h
+@@ -0,0 +1,22 @@
++// Hypnotized shaman (player-picked targets), support ultimates and graves that appear mid-battle.
++#ifndef __SUPPORT_H__
++#define __SUPPORT_H__
++
++class Board;
++class Plant;
++namespace Sexy { class Graphics; }
++
++namespace Support
++{
++	constexpr float LINK_RANGE = 330.0f;
++
++	void	Reset();
++	void	Update(Board* theBoard);
++	void	Draw(Sexy::Graphics* g, Board* theBoard);
++	bool	MouseDown(Board* theBoard, int x, int y, int theClickCount);
++	bool	HoldsFuse(Plant* thePlant);      // an instant plant waits while the shaman is being aimed
++	void	SetRage(Plant* thePlant, int theLevel);
++	void	UnbuffAll(Board* theBoard);      // before saving
++}
++
++#endif
 diff --git a/src/Lawn/System/SaveGame.cpp b/src/Lawn/System/SaveGame.cpp
 index 747b68a..3f88a65 100644
 --- a/src/Lawn/System/SaveGame.cpp
@@ -14555,7 +15610,7 @@ index 0000000..9a0532a
 +
 +#endif
 diff --git a/src/Lawn/Zombie.cpp b/src/Lawn/Zombie.cpp
-index 080a284..28d05c2 100644
+index 080a284..a8b7065 100644
 --- a/src/Lawn/Zombie.cpp
 +++ b/src/Lawn/Zombie.cpp
 @@ -22,10 +22,14 @@
@@ -14590,7 +15645,7 @@ index 080a284..28d05c2 100644
  };
  
  static ZombieType gBossZombieList[] = {
-@@ -159,6 +166,19 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
+@@ -159,6 +166,22 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
  		}
  	}
  
@@ -14601,6 +15656,9 @@ index 080a284..28d05c2 100644
 +	mPhase = 1;
 +	mFeed = 0;
 +	mTargets[0] = mTargets[1] = mTargets[2] = 0;
++	mPlantTargets[0] = mPlantTargets[1] = mPlantTargets[2] = 0;
++	mStink = false;
++	mGhostBitten = false;
 +	mDanceStarted = false;
 +	mOwnMustache = false;
 +	mOwnShades = false;
@@ -14610,7 +15668,7 @@ index 080a284..28d05c2 100644
  	mFromWave = theFromWave;
  	mRow = theRow;
  	mPosX = 780 + Rand(ZOMBIE_START_RANDOM_OFFSET);
-@@ -521,6 +541,17 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
+@@ -521,6 +544,17 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
  		break;
  	}
  
@@ -14628,7 +15686,7 @@ index 080a284..28d05c2 100644
  	case ZombieType::ZOMBIE_BOBSLED:
  	{
  		aRenderOffset = 3;
-@@ -1023,6 +1054,16 @@ void Zombie::LoadPlainZombieReanim()
+@@ -1023,6 +1057,16 @@ void Zombie::LoadPlainZombieReanim()
  	{
  		EnableMustache(mBoard->mMustacheMode);
  		EnableFuture(mBoard->mFutureMode);
@@ -14645,7 +15703,7 @@ index 080a284..28d05c2 100644
  	}
  
  	if ((mBoard && mBoard->mPlantRow[mRow] == PlantRowType::PLANTROW_POOL && mFromWave != Zombie::ZOMBIE_WAVE_CUTSCENE) || mZombieType == ZombieType::ZOMBIE_DUCKY_TUBE)
-@@ -1202,7 +1243,8 @@ void Zombie::PickRandomSpeed()
+@@ -1202,7 +1246,8 @@ void Zombie::PickRandomSpeed()
  		mVelX = 0.45f;
  	}
  	else if (mZombiePhase == ZombiePhase::PHASE_DIGGER_TUNNELING || mZombiePhase == ZombiePhase::PHASE_POLEVAULTER_PRE_VAULT ||
@@ -14655,7 +15713,7 @@ index 080a284..28d05c2 100644
  	{
  		mVelX = RandRangeFloat(0.66f, 0.68f);
  	}
-@@ -1228,6 +1270,12 @@ void Zombie::PickRandomSpeed()
+@@ -1228,6 +1273,12 @@ void Zombie::PickRandomSpeed()
  		}
  	}
  
@@ -14668,7 +15726,7 @@ index 080a284..28d05c2 100644
  	UpdateAnimSpeed();
  }
  
-@@ -2082,6 +2130,168 @@ void Zombie::UpdateZombieJackInTheBox()
+@@ -2082,6 +2133,168 @@ void Zombie::UpdateZombieJackInTheBox()
  	}
  }
  
@@ -14837,7 +15895,7 @@ index 080a284..28d05c2 100644
  void Zombie::UpdateZombieGargantuar()
  {
  	if (mZombiePhase == ZombiePhase::PHASE_GARGANTUAR_SMASHING)
-@@ -3640,7 +3850,7 @@ void Zombie::DropHead(unsigned int theDamageFlags)
+@@ -3640,7 +3853,7 @@ void Zombie::DropHead(unsigned int theDamageFlags)
  	}
  
  	Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
@@ -14846,7 +15904,7 @@ index 080a284..28d05c2 100644
  	{
  		ReanimShowPrefix("Zombie_mustache", RENDER_GROUP_HIDDEN);
  
-@@ -3654,7 +3864,7 @@ void Zombie::DropHead(unsigned int theDamageFlags)
+@@ -3654,7 +3867,7 @@ void Zombie::DropHead(unsigned int theDamageFlags)
  			aMustacheParticle->OverrideImage(nullptr, aMustacheImage);
  		}
  	}
@@ -14855,7 +15913,7 @@ index 080a284..28d05c2 100644
  	{
  		Image* aHeadImage = aBodyReanim->GetImageOverride("anim_head1");
  		int aFrame = -1;
-@@ -3772,6 +3982,7 @@ void Zombie::SetupReanimForLostArm(unsigned int theDamageFlags)
+@@ -3772,6 +3985,7 @@ void Zombie::SetupReanimForLostArm(unsigned int theDamageFlags)
  			aBodyReanim->SetImageOverride("Zombie_dolphinrider_outerarm_upper", IMAGE_REANIM_ZOMBIE_BOBSLED_OUTERARM_UPPER2);
  			break;
  		case ZombieType::ZOMBIE_JACK_IN_THE_BOX:
@@ -14863,7 +15921,7 @@ index 080a284..28d05c2 100644
  			GetTrackPosition("Zombie_jackbox_outerarm_lower", aPosX, aPosY);
  			aBodyReanim->SetImageOverride("Zombie_jackbox_outerarm_lower", IMAGE_REANIM_ZOMBIE_JACKBOX_OUTERARM_LOWER2);
  			break;
-@@ -3863,6 +4074,7 @@ void Zombie::SetupReanimForLostArm(unsigned int theDamageFlags)
+@@ -3863,6 +4077,7 @@ void Zombie::SetupReanimForLostArm(unsigned int theDamageFlags)
  				aParticle->OverrideImage(nullptr, IMAGE_REANIM_ZOMBIE_YETI_OUTERARM_HAND);
  				break;
  			case ZombieType::ZOMBIE_JACK_IN_THE_BOX:
@@ -14871,7 +15929,7 @@ index 080a284..28d05c2 100644
  				aParticle->OverrideImage(nullptr, IMAGE_ZOMBIEJACKBOXARM);
  				break;
  			case ZombieType::ZOMBIE_DIGGER:
-@@ -3966,6 +4178,7 @@ bool Zombie::ZombieNotWalking()
+@@ -3966,6 +4181,7 @@ bool Zombie::ZombieNotWalking()
  	}
  
  	if (mZombiePhase == ZombiePhase::PHASE_JACK_IN_THE_BOX_POPPING ||
@@ -14879,7 +15937,7 @@ index 080a284..28d05c2 100644
  		mZombiePhase == ZombiePhase::PHASE_NEWSPAPER_MADDENING ||
  		mZombiePhase == ZombiePhase::PHASE_GARGANTUAR_THROWING ||
  		mZombiePhase == ZombiePhase::PHASE_GARGANTUAR_SMASHING ||
-@@ -4110,6 +4323,9 @@ void Zombie::UpdateLadder()
+@@ -4110,6 +4326,9 @@ void Zombie::UpdateLadder()
  
  void Zombie::UpdateZombieWalking()
  {
@@ -14889,7 +15947,7 @@ index 080a284..28d05c2 100644
  	if (ZombieNotWalking())
  		return;
  
-@@ -4312,6 +4528,18 @@ void Zombie::Update()
+@@ -4312,6 +4531,18 @@ void Zombie::Update()
  {
  	PVZP_ASSERT(!mDead);
  
@@ -14908,7 +15966,7 @@ index 080a284..28d05c2 100644
  	mZombieAge++;
  	bool doUpdate = false;
  	if (mApp->mGameScene == GameScenes::SCENE_LEVEL_INTRO && mZombieType == ZombieType::ZOMBIE_BOSS)
-@@ -4491,6 +4719,19 @@ void Zombie::UpdateActions()
+@@ -4491,6 +4722,19 @@ void Zombie::UpdateActions()
  	{
  		UpdateZombieJackInTheBox();
  	}
@@ -14928,7 +15986,7 @@ index 080a284..28d05c2 100644
  	if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR)
  	{
  		UpdateZombieGargantuar();
-@@ -4939,6 +5180,7 @@ void Zombie::Animate()
+@@ -4939,6 +5183,7 @@ void Zombie::Animate()
  {
  	mPrevFrame = mFrame;
  	if (mZombiePhase == ZombiePhase::PHASE_JACK_IN_THE_BOX_POPPING ||
@@ -14936,7 +15994,7 @@ index 080a284..28d05c2 100644
  		mZombiePhase == ZombiePhase::PHASE_NEWSPAPER_MADDENING ||
  		mZombiePhase == ZombiePhase::PHASE_DIGGER_RISING ||
  		mZombiePhase == ZombiePhase::PHASE_DIGGER_TUNNELING_PAUSE_WITHOUT_AXE ||
-@@ -4981,7 +5223,7 @@ void Zombie::Animate()
+@@ -4981,7 +5226,7 @@ void Zombie::Animate()
  				aLeftHandTime = 0.42f;
  				aRightHandTime = 0.42f;
  			}
@@ -14945,7 +16003,7 @@ index 080a284..28d05c2 100644
  			{
  				aLeftHandTime = 0.53f;
  				aRightHandTime = 0.53f;
-@@ -5678,7 +5920,23 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
+@@ -5678,7 +5923,23 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
  		aFadeAlpha = std::clamp(255 * mZombieFade / 10, 0, 255);
  	}
  
@@ -14969,7 +16027,29 @@ index 080a284..28d05c2 100644
  	Color aExtraAdditiveColor = Color::Black;
  	bool aEnableExtraAdditiveDraw = false;
  	if (mZombiePhase == ZombiePhase::PHASE_ZOMBIE_BURNED)
-@@ -6294,6 +6552,53 @@ void Zombie::DrawButter(Graphics* g, const ZombieDrawPosition& theDrawPos)
+@@ -5703,7 +5964,7 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
+ 		aExtraAdditiveColor = Color::Black;
+ 		aEnableExtraAdditiveDraw = false;
+ 	}
+-	else if (mMindControlled)
++	else if (mMindControlled && mBuffLevel == 0)
+ 	{
+ 		aColorOverride = ZOMBIE_MINDCONTROLLED_COLOR;
+ 		aColorOverride.mAlpha = aFadeAlpha;
+@@ -5722,6 +5983,12 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
+ 		aExtraAdditiveColor = aColorOverride;
+ 		aEnableExtraAdditiveDraw = true;
+ 	}
++	if (mStink && mZombiePhase != ZombiePhase::PHASE_ZOMBIE_BURNED)
++	{
++		aColorOverride = Color(90, 255, 60, aFadeAlpha);
++		aExtraAdditiveColor = Color(20, 90, 10, aFadeAlpha);
++		aEnableExtraAdditiveDraw = true;
++	}
+ 	if (mJustGotShotCounter > 0 && !IsBobsledTeamWithSled())
+ 	{
+ 		int aGrayness = mJustGotShotCounter * 10;
+@@ -6294,6 +6561,53 @@ void Zombie::DrawButter(Graphics* g, const ZombieDrawPosition& theDrawPos)
  	PvzpDrawImageScaledF(g, IMAGE_REANIM_CORNPULT_BUTTER_SPLAT, aOffsetX, aOffsetY, aScale, aScale);
  }
  
@@ -15023,7 +16103,7 @@ index 080a284..28d05c2 100644
  void Zombie::Draw(Graphics* g)
  {
  	if (mZombieHeight == ZombieHeight::HEIGHT_GETTING_BUNGEE_DROPPED)
-@@ -6305,6 +6610,36 @@ void Zombie::Draw(Graphics* g)
+@@ -6305,6 +6619,36 @@ void Zombie::Draw(Graphics* g)
  	if (mApp->mGameScene == GameScenes::SCENE_ZOMBIES_WON && !SetupDrawZombieWon(g))
  		return;
  
@@ -15060,7 +16140,7 @@ index 080a284..28d05c2 100644
  	if (mIceTrapCounter > 0)
  	{
  		DrawIceTrap(g, aDrawPos, false);
-@@ -6324,6 +6659,27 @@ void Zombie::Draw(Graphics* g)
+@@ -6324,6 +6668,27 @@ void Zombie::Draw(Graphics* g)
  	{
  		DrawIceTrap(g, aDrawPos, true);
  	}
@@ -15088,7 +16168,7 @@ index 080a284..28d05c2 100644
  	if (mButteredCounter > 0)
  	{
  		DrawButter(g, aDrawPos);
-@@ -6639,6 +6995,9 @@ void Zombie::SetAnimRate(float theAnimRate)
+@@ -6639,6 +7004,9 @@ void Zombie::SetAnimRate(float theAnimRate)
  
  void Zombie::ApplyAnimRate(float theAnimRate)
  {
@@ -15098,7 +16178,7 @@ index 080a284..28d05c2 100644
  	Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
  	if (aBodyReanim)
  	{
-@@ -6770,7 +7129,7 @@ void Zombie::StartWalkAnim(int theBlendTime)
+@@ -6770,7 +7138,7 @@ void Zombie::StartWalkAnim(int theBlendTime)
  	{
  		PlayZombieReanim("anim_swim", ReanimLoopType::REANIM_LOOP, theBlendTime, 0.0f);
  	}
@@ -15107,7 +16187,7 @@ index 080a284..28d05c2 100644
  	{
  		PlayZombieReanim("anim_dance", ReanimLoopType::REANIM_LOOP, theBlendTime, 0.0f);
  	}
-@@ -6823,6 +7182,12 @@ void Zombie::StopEating()
+@@ -6823,6 +7191,12 @@ void Zombie::StopEating()
  
  void Zombie::CheckIfPreyCaught()
  {
@@ -15120,7 +16200,7 @@ index 080a284..28d05c2 100644
  	if (mZombieType == ZombieType::ZOMBIE_BUNGEE ||
  		mZombieType == ZombieType::ZOMBIE_GARGANTUAR ||
  		mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR ||
-@@ -7103,7 +7468,7 @@ void Zombie::EatPlant(Plant* thePlant)
+@@ -7103,7 +7477,7 @@ void Zombie::EatPlant(Plant* thePlant)
  		}
  	}
  
@@ -15129,7 +16209,16 @@ index 080a284..28d05c2 100644
  	thePlant->mRecentlyEatenCountdown = 50;
  	if (mApp->IsIZombieLevel() && mJustGotShotCounter < -500)
  	{
-@@ -7143,6 +7508,8 @@ void Zombie::EatZombie(Zombie* theZombie)
+@@ -7133,7 +7507,7 @@ void Zombie::EatPlant(Plant* thePlant)
+ 
+ void Zombie::EatZombie(Zombie* theZombie)
+ {
+-	theZombie->TakeDamage(DAMAGE_PER_EAT, 9U);
++	theZombie->TakeDamage(DAMAGE_PER_EAT * (mBuffLevel + 1), 9U);
+ 	StartEating();
+ 	if (theZombie->mBodyHealth <= 0)
+ 	{
+@@ -7143,6 +7517,8 @@ void Zombie::EatZombie(Zombie* theZombie)
  
  bool Zombie::TrySpawnLevelAward()
  {
@@ -15138,7 +16227,7 @@ index 080a284..28d05c2 100644
  	if (!IsOnBoard() || mBoard->HasLevelAwardDropped() || mBoard->mLevelComplete || mDroppedLoot)
  	{
  		return false;
-@@ -7274,7 +7641,17 @@ bool Zombie::TrySpawnLevelAward()
+@@ -7274,7 +7650,17 @@ bool Zombie::TrySpawnLevelAward()
  	if (aCoinType != CoinType::COIN_NONE)
  	{
  		mApp->PlayFoley(FoleyType::FOLEY_SPAWN_SUN);
@@ -15157,7 +16246,7 @@ index 080a284..28d05c2 100644
  	}
  
  	mDroppedLoot = true;
-@@ -7283,6 +7660,8 @@ bool Zombie::TrySpawnLevelAward()
+@@ -7283,6 +7669,8 @@ bool Zombie::TrySpawnLevelAward()
  
  void Zombie::DropLoot()
  {
@@ -15166,7 +16255,7 @@ index 080a284..28d05c2 100644
  	if (!IsOnBoard())
  		return;
  
-@@ -7425,6 +7804,11 @@ void Zombie::BungeeDie()
+@@ -7425,6 +7813,11 @@ void Zombie::BungeeDie()
  
  void Zombie::DieNoLoot()
  {
@@ -15178,7 +16267,7 @@ index 080a284..28d05c2 100644
  	StopZombieSound();
  	AttachmentDie(mAttachmentID);
  	mApp->RemoveReanimation(mBodyReanimID);
-@@ -7474,6 +7858,11 @@ void Zombie::StartZombieSound()
+@@ -7474,6 +7867,11 @@ void Zombie::StartZombieSound()
  		mApp->PlayFoley(FoleyType::FOLEY_JACKINTHEBOX);
  		mPlayingSong = true;
  	}
@@ -15190,7 +16279,7 @@ index 080a284..28d05c2 100644
  	else if (mZombiePhase == ZombiePhase::PHASE_DIGGER_TUNNELING)
  	{
  		mApp->PlayFoley(FoleyType::FOLEY_DIGGER);
-@@ -7512,7 +7901,7 @@ void Zombie::StopZombieSound()
+@@ -7512,7 +7910,7 @@ void Zombie::StopZombieSound()
  	{
  		mPlayingSong = false;
  
@@ -15199,7 +16288,7 @@ index 080a284..28d05c2 100644
  		{
  			mApp->mSoundSystem->StopFoley(FoleyType::FOLEY_JACKINTHEBOX);
  		}
-@@ -7976,7 +8365,8 @@ void Zombie::TakeBodyDamage(int theDamage, unsigned int theDamageFlags)
+@@ -7976,7 +8374,8 @@ void Zombie::TakeBodyDamage(int theDamage, unsigned int theDamageFlags)
  
  void Zombie::TakeDamage(int theDamage, unsigned int theDamageFlags)
  {
@@ -15209,7 +16298,7 @@ index 080a284..28d05c2 100644
  		return;
  
  	int aDamageRemaining = theDamage;
-@@ -8076,6 +8466,7 @@ bool Zombie::CanBeFrozen()
+@@ -8076,6 +8475,7 @@ bool Zombie::CanBeFrozen()
  		mZombiePhase == ZombiePhase::PHASE_IMP_LANDING ||
  		mZombiePhase == ZombiePhase::PHASE_BOBSLED_CRASHING ||
  		mZombiePhase == ZombiePhase::PHASE_JACK_IN_THE_BOX_POPPING ||
@@ -15217,7 +16306,16 @@ index 080a284..28d05c2 100644
  		mZombiePhase == ZombiePhase::PHASE_SQUASH_RISING ||
  		mZombiePhase == ZombiePhase::PHASE_SQUASH_FALLING ||
  		mZombiePhase == ZombiePhase::PHASE_SQUASH_DONE_FALLING ||
-@@ -9161,6 +9552,7 @@ void Zombie::UpdateDeath()
+@@ -8201,7 +8601,7 @@ void Zombie::RiseFromGrave(int theCol, int theRow)
+ 	mZombiePhase = ZombiePhase::PHASE_RISING_FROM_GRAVE;
+ 	mPhaseCounter = 150;
+ 
+-	if (mBoard->StageHasPool())
++	if (mBoard->mPlantRow[theRow] == PlantRowType::PLANTROW_POOL)
+ 	{
+ 		mAltitude = -150.0f;
+ 		mInPool = true;
+@@ -9161,6 +9561,7 @@ void Zombie::UpdateDeath()
  			break;
  
  		case ZombieType::ZOMBIE_JACK_IN_THE_BOX:
@@ -15226,10 +16324,10 @@ index 080a284..28d05c2 100644
  			break;
  
 diff --git a/src/Lawn/Zombie.h b/src/Lawn/Zombie.h
-index da6609d..e80f538 100644
+index da6609d..0d75179 100644
 --- a/src/Lawn/Zombie.h
 +++ b/src/Lawn/Zombie.h
-@@ -212,6 +212,31 @@ public:
+@@ -212,6 +212,34 @@ public:
  	void                 StartZombieSound();
  	void                            StopZombieSound();
  	void                            UpdateZombieJackInTheBox();
@@ -15247,6 +16345,9 @@ index da6609d..e80f538 100644
 +	int                             mPhase = 1;           // shaman
 +	int                             mFeed = 0;
 +	int                             mTargets[3] = {};
++	int                             mPlantTargets[3] = {};  // plants fed by a hypnotized shaman
++	bool                            mStink = false;         // poisoned by garlic
++	bool                            mGhostBitten = false;
 +	bool                            mDanceStarted = false;
 +	bool                            mOwnMustache = false;
 +	bool                            mOwnShades = false;
