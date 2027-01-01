@@ -666,10 +666,10 @@ index 450af2e..0945e08 100644
  		mType == CoinType::COIN_WATERING_CAN ||
 diff --git a/src/Lawn/Fest.cpp b/src/Lawn/Fest.cpp
 new file mode 100644
-index 0000000..e4cefb4
+index 0000000..822b3f9
 --- /dev/null
 +++ b/src/Lawn/Fest.cpp
-@@ -0,0 +1,792 @@
+@@ -0,0 +1,793 @@
 +#include "Fest.h"
 +#include "Board.h"
 +#include "Plant.h"
@@ -723,7 +723,7 @@ index 0000000..e4cefb4
 +int gBagPage = 0;
 +SoundInstance* gWindSound = nullptr;
 +
-+constexpr int PER_PAGE = 3;
++constexpr int PER_PAGE = 5;
 +constexpr int ITEM_COUNT = 2;          // add new backpack items here
 +constexpr int LAND = 65;               // ticks from the click to the break
 +
@@ -1452,7 +1452,8 @@ index 0000000..e4cefb4
 +			g->FillRect(r);
 +		}
 +	}
-+	if (gAim != 0)
++	// only the firework needs a crosshair; a potion in hand is just the bottle
++	if (gAim == 3 || gAim == 4)
 +	{
 +		const int x = b->mApp->mWidgetManager->mLastMouseX, y = b->mApp->mWidgetManager->mLastMouseY;
 +		for (int i = 0; i < 24; i++)
