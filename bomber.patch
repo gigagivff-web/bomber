@@ -684,10 +684,10 @@ index 450af2e..0945e08 100644
  		mType == CoinType::COIN_WATERING_CAN ||
 diff --git a/src/Lawn/Fest.cpp b/src/Lawn/Fest.cpp
 new file mode 100644
-index 0000000..929d08d
+index 0000000..2888770
 --- /dev/null
 +++ b/src/Lawn/Fest.cpp
-@@ -0,0 +1,884 @@
+@@ -0,0 +1,991 @@
 +#include "Fest.h"
 +#include "Board.h"
 +#include "Plant.h"
@@ -701,6 +701,7 @@ index 0000000..929d08d
 +#include "../Resources.h"
 +#include "../SexyAppFramework/graphics/Graphics.h"
 +#include "../SexyAppFramework/graphics/Image.h"
++#include "../SexyAppFramework/misc/SexyMatrix.h"
 +#include "../SexyAppFramework/sound/SoundManager.h"
 +#include "../SexyAppFramework/sound/SoundInstance.h"
 +#include <algorithm>
@@ -716,6 +717,28 @@ index 0000000..929d08d
 +constexpr int FIREWORK_SHOT_WAIT = 4000;
 +constexpr int DESCENT = 220, LANDED = 60;   // last ticks of a reload: parachute down, then eyes open
 +constexpr float PI2 = 6.2831853f;
++// the art in mods/fest has transparent margins: room for the outline and for the rocket's swing
++constexpr int RX = 12, RY = 14;   // rocket, stand, sleep/half/open
++constexpr int PAD = 3;            // everything else
++// where the fuse leaves the tail and where it burns, per idle frame (follows the rocket's tilt and bob)
++constexpr float FUSE_ROOT[48][2] = {
++	{ 21.0f, 46.5f }, { 21.1f, 46.0f }, { 21.5f, 46.9f }, { 21.7f, 47.6f }, { 21.8f, 47.8f }, { 21.7f, 47.6f },
++	{ 21.5f, 46.9f }, { 21.1f, 46.0f }, { 21.0f, 46.5f }, { 20.9f, 47.0f }, { 20.6f, 46.1f }, { 20.5f, 45.4f },
++	{ 20.4f, 45.1f }, { 20.5f, 45.4f }, { 20.6f, 46.1f }, { 20.9f, 47.0f }, { 21.0f, 46.5f }, { 21.1f, 46.0f },
++	{ 21.5f, 46.9f }, { 21.7f, 47.6f }, { 21.8f, 47.8f }, { 21.7f, 47.6f }, { 21.5f, 46.9f }, { 21.1f, 46.0f },
++	{ 21.0f, 46.5f }, { 20.9f, 47.0f }, { 20.6f, 46.1f }, { 20.5f, 45.4f }, { 20.4f, 45.1f }, { 20.8f, 45.8f },
++	{ 21.2f, 45.2f }, { 21.9f, 46.1f }, { 22.3f, 45.0f }, { 22.8f, 45.1f }, { 23.0f, 45.5f }, { 22.9f, 45.3f },
++	{ 22.6f, 45.6f }, { 22.1f, 46.5f }, { 21.5f, 46.9f }, { 21.1f, 46.0f }, { 21.0f, 46.5f }, { 20.9f, 47.0f },
++	{ 20.6f, 46.1f }, { 20.5f, 45.4f }, { 20.4f, 45.1f }, { 20.5f, 45.4f }, { 20.6f, 46.1f }, { 20.9f, 47.0f } };
++constexpr float FUSE_TIP[48][2] = {
++	{ 16.5f, 49.5f }, { 16.7f, 49.0f }, { 17.1f, 50.1f }, { 17.5f, 50.9f }, { 17.6f, 51.2f }, { 17.5f, 50.9f },
++	{ 17.1f, 50.1f }, { 16.7f, 49.0f }, { 16.5f, 49.5f }, { 16.3f, 49.9f }, { 16.0f, 48.8f }, { 15.7f, 48.0f },
++	{ 15.7f, 47.7f }, { 15.7f, 48.0f }, { 16.0f, 48.8f }, { 16.3f, 49.9f }, { 16.5f, 49.5f }, { 16.7f, 49.0f },
++	{ 17.1f, 50.1f }, { 17.5f, 50.9f }, { 17.6f, 51.2f }, { 17.5f, 50.9f }, { 17.1f, 50.1f }, { 16.7f, 49.0f },
++	{ 16.5f, 49.5f }, { 16.3f, 49.9f }, { 16.0f, 48.8f }, { 15.7f, 48.0f }, { 15.7f, 47.7f }, { 16.2f, 48.7f },
++	{ 16.8f, 48.3f }, { 17.7f, 49.5f }, { 18.2f, 48.5f }, { 18.9f, 48.8f }, { 19.2f, 49.3f }, { 19.0f, 49.1f },
++	{ 18.6f, 49.3f }, { 17.9f, 50.0f }, { 17.1f, 50.1f }, { 16.7f, 49.0f }, { 16.5f, 49.5f }, { 16.3f, 49.9f },
++	{ 16.0f, 48.8f }, { 15.7f, 48.0f }, { 15.7f, 47.7f }, { 15.7f, 48.0f }, { 16.0f, 48.8f }, { 16.3f, 49.9f } };
 +
 +struct Potion { int kind, col, row, age; };                  // kind 0 freeze, 1 hypnosis
 +struct Spark { float x, y, vx, vy; int age, life; Color color; };
@@ -723,7 +746,7 @@ index 0000000..929d08d
 +struct Ball { float x, y, sx, sy, tx, ty; int t; unsigned int plant; };
 +struct Launcher { unsigned int plant; int reload; float slide; int kick; };
 +struct Chute { float x, y; int age; };
-+struct Rocket { float sx, sy, tx, ty; int t, dur; bool santa; };
++struct Rocket { float sx, sy, tx, ty; int t, dur; bool santa; unsigned int dock; };   // dock: empty launcher it is flying into
 +enum SantaState { S_WAIT, S_LAUGH, S_FLY_LEFT, S_FLY_RIGHT, S_CRASH, S_GONE };
 +struct Santa { int state = S_WAIT, timer = 4000, row = 0, drop = 0; float x = 0, y = 0, cx = 0, cy = 0; };
 +
@@ -875,6 +898,37 @@ index 0000000..929d08d
 +		if (!z->IsDeadOrDying() && !z->mMindControlled && dx * dx + dy * dy < 130.0f * 130.0f)
 +			z->TakeDamage(900, 0U);
 +	}
++}
++
++// the empty launcher on this cell that can still take a rocket
++Launcher* EmptyLauncher(Board* b, int col, int row, unsigned int theSource)
++{
++	for (Launcher& l : gLaunchers)
++	{
++		Plant* p = PlantById(b, l.plant);
++		if (p == nullptr || l.plant == theSource || l.reload == 0 || p->mPlantCol != col || p->mRow != row)
++			continue;
++		if (std::none_of(gRockets.begin(), gRockets.end(), [&](const Rocket& r) { return r.dock == l.plant; }))
++			return &l;
++	}
++	return nullptr;
++}
++
++// the shot rocket sits down in the empty launcher: it is loaded again at once
++bool Dock(Board* b, unsigned int theId)
++{
++	for (Launcher& l : gLaunchers)
++	{
++		Plant* p = PlantById(b, l.plant);
++		if (l.plant != theId || p == nullptr || l.reload == 0)
++			continue;
++		l.reload = 0;
++		l.kick = 30;
++		Burst(p->mX + 40.0f, p->mY + 45.0f, Color(255, 225, 120), 60, 3.5f, 45);
++		b->mApp->PlayFoley(FoleyType::FOLEY_PLANT);
++		return true;
++	}
++	return false;
 +}
 +
 +void CrashSanta(Board* b)
@@ -1170,6 +1224,11 @@ index 0000000..929d08d
 +			i++;
 +			continue;
 +		}
++		if (r.dock != 0 && Dock(b, r.dock))
++		{
++			gRockets.erase(gRockets.begin() + i);
++			continue;
++		}
 +		Salute(b, r.tx, r.ty);
 +		if (r.santa && (gSanta.state == S_FLY_LEFT || gSanta.state == S_FLY_RIGHT))
 +			CrashSanta(b);
@@ -1248,7 +1307,17 @@ index 0000000..929d08d
 +		const int aBack = p->mPlantCol - 1;
 +		const float sx = p->mX + 50.0f, sy = p->mY + 20.0f;
 +		const bool aSanta = (gSanta.state == S_FLY_LEFT || gSanta.state == S_FLY_RIGHT) && std::fabs(x - gSanta.x) < 130.0f && std::fabs(y - gSanta.y) < 80.0f;
-+		gRockets.push_back({ sx, sy, static_cast<float>(x), static_cast<float>(y), 0, 100, aSanta });
++		float tx = static_cast<float>(x), ty = static_cast<float>(y);
++		unsigned int aDock = 0;
++		if (col >= 0 && row >= 0)
++			if (Launcher* anEmpty = EmptyLauncher(b, col, row, gAiming))
++				if (Plant* aStand = PlantById(b, anEmpty->plant))
++				{
++					aDock = anEmpty->plant;
++					tx = aStand->mX + 40.0f;
++					ty = aStand->mY + 30.0f;
++				}
++		gRockets.push_back({ sx, sy, tx, ty, 0, 100, aSanta && aDock == 0, aDock });
 +		for (Launcher& l : gLaunchers)
 +			if (l.plant == gAiming)
 +			{
@@ -1317,18 +1386,40 @@ index 0000000..929d08d
 +			return false;
 +
 +		const int aJolt = l.kick > 0 ? static_cast<int>(std::sin(l.kick * 1.4f) * l.kick * 0.2f) : 0;
-+		const int x = static_cast<int>(l.slide) - 8 + aJolt, y = 82 - aStand->GetHeight();
++		const int x = static_cast<int>(l.slide) - 8 + aJolt, y = 82 - (aStand->GetHeight() - 2 * RY);
++		// the same lean and frosty tint the wind gives every other plant
++		const float aLean = Winter::Lean(p);
++		auto Put = [&](Graphics* theG, Image* theImage, int ix, int iy) {
++			if (aLean == 0.0f)
++			{
++				theG->DrawImage(theImage, ix, iy);
++				return;
++			}
++			const float cx = ix + theImage->GetWidth() / 2.0f, cy = iy + theImage->GetHeight() / 2.0f;
++			SexyMatrix3 m;
++			m.LoadIdentity();
++			m.m01 = aLean;
++			theG->DrawImageMatrix(theImage, m, cx + aLean * (cy - 70.0f), cy);
++		};
 +		auto Picture = [&](Graphics* theG) {
 +			if (aRocket)
 +			{
 +				if (aChute)
 +					if (Image* aCloth = Art(b, "chute"))
-+						theG->DrawImage(aCloth, x + 14 + static_cast<int>(aDropX), y + static_cast<int>(aDropY) - 46);
-+				theG->DrawImage(aRocket, x + static_cast<int>(aDropX), y + static_cast<int>(aDropY));
++						Put(theG, aCloth, x + 14 - PAD + static_cast<int>(aDropX), y + static_cast<int>(aDropY) - 46 - PAD);
++				Put(theG, aRocket, x - RX + static_cast<int>(aDropX), y - RY + static_cast<int>(aDropY));
 +			}
-+			theG->DrawImage(aStand, x, y);
++			Put(theG, aStand, x - RX, y - RY);
 +		};
++		Color aTint(255, 255, 255);
++		g->SetLinearBlend(true);
++		if (Winter::Tint(p, aTint))
++		{
++			g->SetColorizeImages(true);
++			g->SetColor(aTint);
++		}
 +		Picture(g);
++		g->SetColorizeImages(false);
 +		if (p->mEatenFlashCountdown > 0)   // same white blink every other plant gets when bitten
 +		{
 +			g->SetDrawMode(Graphics::DRAWMODE_ADDITIVE);
@@ -1339,11 +1430,25 @@ index 0000000..929d08d
 +			g->SetDrawMode(Graphics::DRAWMODE_NORMAL);
 +		}
 +		if (l.reload == 0)   // the fuse hisses, ready to go
-+			for (int i = 0; i < 12; i++)
++		{
++			const int f = static_cast<int>(((gClock + anId * 37) / 9) % 48);
++			// same shear as the pictures, so the flame stays on the rocket in the wind too
++			auto Sheared = [&](float px, float py) { return px + aLean * (py - 70.0f); };
++			const float ay = y + FUSE_ROOT[f][1], by = y + FUSE_TIP[f][1];
++			const float ax = Sheared(x + FUSE_ROOT[f][0], ay), bx = Sheared(x + FUSE_TIP[f][0], by);
++			g->SetColor(Color(12, 8, 14));
++			for (int w = -1; w <= 1; w++)
++				g->DrawLine(static_cast<int>(ax), static_cast<int>(ay) + w, static_cast<int>(bx), static_cast<int>(by) + w);
++			g->SetColor(Color(214, 170, 110));
++			g->DrawLine(static_cast<int>(ax), static_cast<int>(ay), static_cast<int>(bx), static_cast<int>(by));
++			for (int i = 0; i < 8; i++)   // small sparks around the burning tip, blown along by the wind
 +			{
-+				const float a = i * PI2 / 12 + gClock * 0.09f, r = 3.0f + (gClock + i * 11) % 13;
-+				Dot(g, x + 7 + std::cos(a) * r, y + 47 + std::sin(a) * r, 2.5f, Color(255, 180 + i * 6, 60, 235 - static_cast<int>(r) * 10));
++				const float a = i * PI2 / 8 + gClock * 0.09f, r = 1.0f + (gClock / 2 + i * 5) % 8;
++				Dot(g, bx + std::cos(a) * r - aLean * r * 8.0f, by + std::sin(a) * r, 2.0f, Color(255, 180 + i * 9, 60, 240 - static_cast<int>(r) * 24));
 +			}
++			Dot(g, bx, by, 3.5f, Color(255, 235, 150, 255));
++		}
++		g->SetLinearBlend(false);
 +		return true;
 +	}
 +	return false;
@@ -1367,9 +1472,9 @@ index 0000000..929d08d
 +	Image* aRocket = Art(b, "idle_0");
 +	if (aStand == nullptr || aRocket == nullptr)
 +		return;
-+	const int w = static_cast<int>(aStand->GetWidth() * 0.86f * g->mScaleX), h = static_cast<int>(aStand->GetHeight() * 0.86f * g->mScaleY);
++	const Rect aSrc(RX - 2, RY - 2, aStand->GetWidth() - 2 * (RX - 2), aStand->GetHeight() - 2 * (RY - 2));   // without the margins
++	const int w = static_cast<int>(aSrc.mWidth * 0.83f * g->mScaleX), h = static_cast<int>(aSrc.mHeight * 0.83f * g->mScaleY);
 +	const Rect aDest(static_cast<int>(thePosX), static_cast<int>(thePosY + 8.0f * g->mScaleY), w, h);
-+	const Rect aSrc(0, 0, aStand->GetWidth(), aStand->GetHeight());
 +	g->DrawImage(aRocket, aDest, aSrc);
 +	g->DrawImage(aStand, aDest, aSrc);
 +}
@@ -1422,7 +1527,7 @@ index 0000000..929d08d
 +	Image* anImage = Art(z->mBoard, std::format("{}_{}", it->second == 1 ? "santa" : "deer", aFrame));
 +	if (anImage == nullptr)
 +		return false;
-+	g->DrawImage(anImage, 5, 140 - anImage->GetHeight());
++	g->DrawImage(anImage, 5 - PAD, 140 + PAD - anImage->GetHeight());
 +	return true;
 +}
 +
@@ -1497,7 +1602,7 @@ index 0000000..929d08d
 +
 +	// backpack
 +	if (Image* anImage = Art(b, "bag"))
-+		g->DrawImage(anImage, BAG.mX + 2, BAG.mY + 2);
++		g->DrawImage(anImage, BAG.mX, BAG.mY);
 +	if (gBagOpen && Level(b))
 +	{
 +		for (int k = 0; k < PER_PAGE; k++)
@@ -1508,10 +1613,10 @@ index 0000000..929d08d
 +			const Rect r = Slot(k);
 +			const int x = r.mX + 4, y = r.mY - 6;
 +			if (Image* aPacket = Art(b, "packet"))
-+				g->DrawImage(aPacket, x, y);
++				g->DrawImage(aPacket, x - PAD, y - PAD);
 +			if (gAim != i + 1)
 +				if (Image* aPotion = Art(b, i == 0 ? "freeze" : "hypno"))
-+					g->DrawImage(aPotion, Rect(x + 7, y + 17, 36, 36 * aPotion->GetHeight() / aPotion->GetWidth()), Rect(0, 0, aPotion->GetWidth(), aPotion->GetHeight()));
++					g->DrawImage(aPotion, Rect(x + 5, y + 15, 40, 40 * aPotion->GetHeight() / aPotion->GetWidth()), Rect(0, 0, aPotion->GetWidth(), aPotion->GetHeight()));
 +			if (gStock[i] == 0 || gAim == i + 1)
 +			{
 +				g->SetColor(Color(0, 0, 0, 100));
@@ -1566,7 +1671,9 @@ index 0000000..929d08d
 +			const float aPulse = 1.0f + 0.08f * std::sin(gClock * 0.12f);
 +			const int w = static_cast<int>(aW * aPulse), h = static_cast<int>(aH * aPulse);
 +			g->SetColorizeImages(true);
-+			g->SetColor(Color(255, 70, 60, 255));
++			const int col = b->PlantingPixelToGridX(x, y, SeedType::SEED_WALLNUT), row = b->PlantingPixelToGridY(x, y, SeedType::SEED_WALLNUT);
++			const bool aDock = col >= 0 && row >= 0 && EmptyLauncher(b, col, row, gAiming) != nullptr;
++			g->SetColor(aDock ? Color(90, 255, 90, 255) : Color(255, 70, 60, 255));
 +			g->DrawImage(aTarget, Rect(x - w / 2, y - h / 2, w, h), Rect(0, 0, aW, aH));
 +			g->SetColorizeImages(false);
 +		}
@@ -16887,10 +16994,10 @@ index 0000000..9a0532a
 +#endif
 diff --git a/src/Lawn/Winter.cpp b/src/Lawn/Winter.cpp
 new file mode 100644
-index 0000000..7d68519
+index 0000000..5d16e4d
 --- /dev/null
 +++ b/src/Lawn/Winter.cpp
-@@ -0,0 +1,469 @@
+@@ -0,0 +1,476 @@
 +#include <algorithm>
 +#include <cmath>
 +#include <cstdint>
@@ -17307,13 +17414,20 @@ index 0000000..7d68519
 +	return true;
 +}
 +
++float Winter::Lean(const Plant* thePlant)
++{
++	if (!IsLevel(thePlant->mBoard))
++		return 0.0f;
++	const float aShake = std::sin(gClock * 0.13f + thePlant->mPlantCol * 0.9f + thePlant->mRow * 0.4f);
++	return gWind * (0.12f + 0.06f * aShake);
++}
++
 +void Winter::Bend(const Plant* thePlant, Reanimation* theReanim)
 +{
 +	if (!IsLevel(thePlant->mBoard))
 +		return;
 +	// shear around the foot of the plant, so the top is pushed to the left and the roots stay put
-+	const float aShake = std::sin(gClock * 0.13f + thePlant->mPlantCol * 0.9f + thePlant->mRow * 0.4f);
-+	const float aLean = gWind * (0.12f + 0.06f * aShake);
++	const float aLean = Lean(thePlant);
 +	theReanim->mOverlayMatrix.m01 = aLean;
 +	theReanim->mOverlayMatrix.m02 -= aLean * 70.0f;
 +}
@@ -17362,10 +17476,10 @@ index 0000000..7d68519
 +}
 diff --git a/src/Lawn/Winter.h b/src/Lawn/Winter.h
 new file mode 100644
-index 0000000..337c530
+index 0000000..f8c802c
 --- /dev/null
 +++ b/src/Lawn/Winter.h
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,35 @@
 +// Level 2-3: a winter night with a TV, snowfall, gusts of wind, frozen plants and zombies in Christmas sweaters.
 +#ifndef __WINTER_H__
 +#define __WINTER_H__
@@ -17391,6 +17505,7 @@ index 0000000..337c530
 +	float			Wind();                              // 0 calm .. 1 full gust
 +	float			Speed(const Plant* thePlant);       // 1 = normal
 +	bool			SkipTick(const Plant* thePlant);    // the cold slows the plant down this tick
++	float			Lean(const Plant* thePlant);       // sideways shear from the wind, 0 when calm
 +	bool			Tint(const Plant* thePlant, Sexy::Color& theColor);
 +	void			Bend(const Plant* thePlant, Reanimation* theReanim);   // the wind bends it
 +
