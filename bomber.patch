@@ -166,7 +166,7 @@ index 0000000..fff12e9
 +
 +#endif
 diff --git a/src/Lawn/Board.cpp b/src/Lawn/Board.cpp
-index 8096bdc..0f465b2 100644
+index 8096bdc..6211def 100644
 --- a/src/Lawn/Board.cpp
 +++ b/src/Lawn/Board.cpp
 @@ -25,7 +25,13 @@
@@ -284,12 +284,26 @@ index 8096bdc..0f465b2 100644
  	}
  	memset(mHelpDisplayed, 0, sizeof(mHelpDisplayed));
  	mSeedBank->mNumPackets = GetNumSeedsInBank();
-+	if (Winter::IsLevel(this) && mSeedBank->mNumPackets > 2)
-+		mSeedBank->mNumPackets--;   // that slot belongs to the firework card
++	if (Winter::IsLevel(this))
++		mResourceGroups.Acquire("DelayLoad_ChallengeScreen");   // the lock picture
  	mSeedBank->UpdateWidth();
  	for (int i = 0; i < SEEDBANK_MAX; i++)
  	{
-@@ -2632,7 +2675,7 @@ bool Board::CanAddBobSled()
+@@ -2096,6 +2139,13 @@ void Board::DoPlantingEffects(int theGridX, int theGridY, Plant* thePlant)
+ 
+ Plant* Board::AddPlant(int theGridX, int theGridY, SeedType theSeedType, SeedType theImitaterType)
+ {
++	if (Fest::IsFireSeed(theSeedType))
++	{
++		// the firework stands on a wall-nut body, so zombies eat it and the shovel works
++		Plant* aFirework = AddPlant(theGridX, theGridY, SeedType::SEED_WALLNUT, SeedType::SEED_NONE);
++		Fest::Register(aFirework);
++		return aFirework;
++	}
+ 	Plant* aPlant = NewPlant(theGridX, theGridY, theSeedType, theImitaterType);
+ 	DoPlantingEffects(theGridX, theGridY, aPlant);
+ 	mChallenge->PlantAdded(aPlant);
+@@ -2632,7 +2682,7 @@ bool Board::CanAddBobSled()
  	return false;
  }
  
@@ -298,7 +312,7 @@ index 8096bdc..0f465b2 100644
  {
  	if (mZombies.mSize >= mZombies.mMaxSize - 1)
  	{
-@@ -2655,6 +2698,10 @@ Zombie* Board::AddZombieInRow(ZombieType theZombieType, int theRow, int theFromW
+@@ -2655,6 +2705,10 @@ Zombie* Board::AddZombieInRow(ZombieType theZombieType, int theRow, int theFromW
  			mZombies.DataArrayAlloc()->ZombieInitialize(theRow, ZombieType::ZOMBIE_BOBSLED, false, aZombie, theFromWave);
  		}
  	}
@@ -309,7 +323,7 @@ index 8096bdc..0f465b2 100644
  	return aZombie;
  }
  
-@@ -2718,6 +2765,9 @@ PlantingReason Board::CanPlantAt(int theGridX, int theGridY, SeedType theSeedTyp
+@@ -2718,6 +2772,9 @@ PlantingReason Board::CanPlantAt(int theGridX, int theGridY, SeedType theSeedTyp
  		return PlantingReason::PLANTING_NOT_HERE;
  	}
  
@@ -319,7 +333,7 @@ index 8096bdc..0f465b2 100644
  	PlantingReason aReason = mChallenge->CanPlantAt(theGridX, theGridY, theSeedType);
  	if (aReason != PlantingReason::PLANTING_OK || Challenge::IsZombieSeedType(theSeedType))
  	{
-@@ -4388,6 +4438,19 @@ void Board::PickUpTool(GameObjectType theObjectType)
+@@ -4388,6 +4445,19 @@ void Board::PickUpTool(GameObjectType theObjectType)
  
  void Board::MouseDown(int x, int y, int theClickCount)
  {
@@ -339,7 +353,7 @@ index 8096bdc..0f465b2 100644
  	UpdateMousePosition();
  	Widget::MouseDown(x, y, theClickCount);
  	mIgnoreMouseUp = !CanInteractWithBoardButtons();
-@@ -4921,6 +4984,11 @@ int Board::TotalZombiesHealthInWave(int theWaveIndex)
+@@ -4921,6 +4991,11 @@ int Board::TotalZombiesHealthInWave(int theWaveIndex)
  void Board::SpawnZombieWave()
  {
  	mChallenge->SpawnZombieWave();
@@ -351,7 +365,7 @@ index 8096bdc..0f465b2 100644
  	if (mApp->IsBungeeBlitzLevel())
  	{
  		BungeeDropGrid aBungeeDropGrid;
-@@ -5074,6 +5142,12 @@ void Board::PuzzleSaveStreak()
+@@ -5074,6 +5149,12 @@ void Board::PuzzleSaveStreak()
  
  void Board::ZombiesWon(Zombie* theZombie)
  {
@@ -364,7 +378,7 @@ index 8096bdc..0f465b2 100644
  	if (mApp->mGameScene == GameScenes::SCENE_ZOMBIES_WON)
  		return;
  
-@@ -5202,6 +5276,8 @@ bool Board::HasLevelAwardDropped()
+@@ -5202,6 +5283,8 @@ bool Board::HasLevelAwardDropped()
  
  void Board::UpdateSunSpawning()
  {
@@ -373,7 +387,7 @@ index 8096bdc..0f465b2 100644
  	if (StageIsNight() ||
  		HasLevelAwardDropped() ||
  		mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_RAINING_SEEDS ||
-@@ -5260,6 +5336,9 @@ void Board::NextWaveComing()
+@@ -5260,6 +5343,9 @@ void Board::NextWaveComing()
  
  void Board::UpdateZombieSpawning()
  {
@@ -383,7 +397,7 @@ index 8096bdc..0f465b2 100644
  	if (mApp->mGameMode == GameMode::GAMEMODE_UPSELL || mApp->mGameMode == GameMode::GAMEMODE_INTRO)
  		return;
  
-@@ -5785,6 +5864,9 @@ void Board::Update()
+@@ -5785,6 +5871,9 @@ void Board::Update()
  			mY = PvzpAnimateCurve(12, 0, mShakeCounter, 0, mShakeAmountY, PvzpCurves::CURVE_BOUNCE);
  		}
  	}
@@ -393,7 +407,7 @@ index 8096bdc..0f465b2 100644
  	if (mCoinBankFadeCount > 0 && mApp->GetDialog(Dialogs::DIALOG_PURCHASE_PACKET_SLOT) == nullptr)
  	{
  		mCoinBankFadeCount--;
-@@ -5891,7 +5973,13 @@ void Board::DrawBackdrop(Graphics* g)
+@@ -5891,7 +5980,13 @@ void Board::DrawBackdrop(Graphics* g)
  	default:											PVZP_ASSERT(false);											break;
  	}
  
@@ -408,7 +422,7 @@ index 8096bdc..0f465b2 100644
  	{
  		g->DrawImage(Sexy::IMAGE_BACKGROUND1UNSODDED, -BOARD_OFFSET, 0);
  		int aWidth = PvzpAnimateCurve(0, 1000, mSodPosition, 0, Sexy::IMAGE_SOD1ROW->GetWidth(), PvzpCurves::CURVE_LINEAR);
-@@ -5923,6 +6011,7 @@ void Board::DrawBackdrop(Graphics* g)
+@@ -5923,6 +6018,7 @@ void Board::DrawBackdrop(Graphics* g)
  		else
  		{
  			g->DrawImage(aBgImage, -BOARD_OFFSET, 0);
@@ -416,7 +430,7 @@ index 8096bdc..0f465b2 100644
  		}
  	}
  
-@@ -5943,7 +6032,7 @@ void Board::DrawBackdrop(Graphics* g)
+@@ -5943,10 +6039,11 @@ void Board::DrawBackdrop(Graphics* g)
  		aClipG.SetColorizeImages(false);
  	}
  	mChallenge->DrawBackdrop(g);
@@ -425,7 +439,11 @@ index 8096bdc..0f465b2 100644
  	{
  		g->DrawImage(Sexy::IMAGE_NIGHT_GRAVE_GRAPHIC, 1092, 40);
  	}
-@@ -6332,6 +6421,9 @@ void Board::DrawGameObjects(Graphics* g)
++	Fest::DrawGround(g, this);
+ }
+ 
+ bool RenderItemSortFunc(const RenderItem& theItem1, const RenderItem& theItem2)
+@@ -6332,6 +6429,9 @@ void Board::DrawGameObjects(Graphics* g)
  		}
  
  		AddUIRenderItem(aRenderList, aRenderItemCount, RenderObjectType::RENDER_ITEM_BACKDROP, MakeRenderOrder(RenderLayer::RENDER_LAYER_UI_BOTTOM, 0, 0));
@@ -435,7 +453,7 @@ index 8096bdc..0f465b2 100644
  		AddUIRenderItem(aRenderList, aRenderItemCount, RenderObjectType::RENDER_ITEM_BOTTOM_UI, aZPos);
  		AddUIRenderItem(aRenderList, aRenderItemCount, RenderObjectType::RENDER_ITEM_COIN_BANK, MakeRenderOrder(RenderLayer::RENDER_LAYER_COIN_BANK, 0, 0));
  		AddUIRenderItem(aRenderList, aRenderItemCount, RenderObjectType::RENDER_ITEM_TOP_UI, MakeRenderOrder(RenderLayer::RENDER_LAYER_UI_TOP, 0, 0));
-@@ -6561,10 +6653,16 @@ void Board::DrawGameObjects(Graphics* g)
+@@ -6561,10 +6661,16 @@ void Board::DrawGameObjects(Graphics* g)
  		}
  	}
  
@@ -452,7 +470,7 @@ index 8096bdc..0f465b2 100644
  	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_BEGHOULED ||
  		mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_BEGHOULED_TWIST ||
  		mApp->IsFinalBossLevel() ||
-@@ -6683,6 +6781,8 @@ void Board::DrawProgressMeter(Graphics* g)
+@@ -6683,6 +6789,8 @@ void Board::DrawProgressMeter(Graphics* g)
  
  void Board::DrawHouseDoorBottom(Graphics* g)
  {
@@ -461,7 +479,7 @@ index 8096bdc..0f465b2 100644
  	switch (mBackground)
  	{
  	case BackgroundType::BACKGROUND_1_DAY:		g->DrawImage(Sexy::IMAGE_BACKGROUND1_GAMEOVER_INTERIOR_OVERLAY, -126, 225);		break;
-@@ -6695,6 +6795,8 @@ void Board::DrawHouseDoorBottom(Graphics* g)
+@@ -6695,6 +6803,8 @@ void Board::DrawHouseDoorBottom(Graphics* g)
  
  void Board::DrawHouseDoorTop(Graphics* g)
  {
@@ -470,7 +488,7 @@ index 8096bdc..0f465b2 100644
  	switch (mBackground)
  	{
  	case BackgroundType::BACKGROUND_1_DAY:		g->DrawImage(Sexy::IMAGE_BACKGROUND1_GAMEOVER_MASK, -130, 202);		break;
-@@ -6709,6 +6811,8 @@ void Board::DrawHouseDoorTop(Graphics* g)
+@@ -6709,6 +6819,8 @@ void Board::DrawHouseDoorTop(Graphics* g)
  
  void Board::DrawLevel(Graphics* g)
  {
@@ -479,7 +497,7 @@ index 8096bdc..0f465b2 100644
  	std::string aLevelStr;
  	if (mApp->IsAdventureMode())
  	{
-@@ -7511,6 +7615,7 @@ void Board::DrawUITop(Graphics* g)
+@@ -7511,6 +7623,7 @@ void Board::DrawUITop(Graphics* g)
  	mToolTip->Draw(g);
  	DrawDebugText(g);
  	DrawDebugObjectRects(g);
@@ -487,7 +505,7 @@ index 8096bdc..0f465b2 100644
  }
  
  void Board::Draw(Graphics* g)
-@@ -8391,6 +8496,11 @@ void Board::KeyChar(char theChar)
+@@ -8391,6 +8504,11 @@ void Board::KeyChar(char theChar)
  		}
  		return;
  	}
@@ -499,7 +517,7 @@ index 8096bdc..0f465b2 100644
  	else if(theChar == 'j')
  	{
  		AddZombie(ZombieType::ZOMBIE_JACK_IN_THE_BOX, Zombie::ZOMBIE_WAVE_DEBUG);
-@@ -9231,6 +9341,8 @@ void Board::DropLootPiece(int thePosX, int thePosY, int theDropFactor)
+@@ -9231,6 +9349,8 @@ void Board::DropLootPiece(int thePosX, int thePosY, int theDropFactor)
  
  bool Board::CanDropLoot()
  {
@@ -508,7 +526,7 @@ index 8096bdc..0f465b2 100644
  	return !mCutScene->ShouldRunUpsellBoard() && (!mApp->IsFirstTimeAdventureMode() || mLevel >= 11);
  }
  
-@@ -9453,6 +9565,8 @@ bool Board::PlantUsesAcceleratedPricing(SeedType theSeedType)
+@@ -9453,6 +9573,8 @@ bool Board::PlantUsesAcceleratedPricing(SeedType theSeedType)
  
  int Board::GetCurrentPlantCost(SeedType theSeedType, SeedType theImitaterType)
  {
@@ -517,7 +535,7 @@ index 8096bdc..0f465b2 100644
  	int aCost = Plant::GetCost(theSeedType, theImitaterType);
  	if (PlantUsesAcceleratedPricing(theSeedType))
  	{
-@@ -9575,3 +9689,8 @@ bool Board::IsZombieTypeSpawnedOnly(ZombieType theZombieType)
+@@ -9575,3 +9697,8 @@ bool Board::IsZombieTypeSpawnedOnly(ZombieType theZombieType)
  {
  	return (theZombieType == ZombieType::ZOMBIE_BACKUP_DANCER || theZombieType == ZombieType::ZOMBIE_BOBSLED || theZombieType == ZombieType::ZOMBIE_IMP);
  }
@@ -666,10 +684,10 @@ index 450af2e..0945e08 100644
  		mType == CoinType::COIN_WATERING_CAN ||
 diff --git a/src/Lawn/Fest.cpp b/src/Lawn/Fest.cpp
 new file mode 100644
-index 0000000..822b3f9
+index 0000000..929d08d
 --- /dev/null
 +++ b/src/Lawn/Fest.cpp
-@@ -0,0 +1,793 @@
+@@ -0,0 +1,884 @@
 +#include "Fest.h"
 +#include "Board.h"
 +#include "Plant.h"
@@ -695,14 +713,16 @@ index 0000000..822b3f9
 +
 +namespace
 +{
-+constexpr int FIREWORK_COST = 175, FIREWORK_BUY_WAIT = 3000, FIREWORK_SHOT_WAIT = 4000;
++constexpr int FIREWORK_SHOT_WAIT = 4000;
++constexpr int DESCENT = 220, LANDED = 60;   // last ticks of a reload: parachute down, then eyes open
 +constexpr float PI2 = 6.2831853f;
 +
 +struct Potion { int kind, col, row, age; };                  // kind 0 freeze, 1 hypnosis
 +struct Spark { float x, y, vx, vy; int age, life; Color color; };
 +struct Gift_ { float x, y, groundY; int row; };
 +struct Ball { float x, y, sx, sy, tx, ty; int t; unsigned int plant; };
-+struct Launcher { unsigned int plant; int reload; float recoil; };
++struct Launcher { unsigned int plant; int reload; float slide; int kick; };
++struct Chute { float x, y; int age; };
 +struct Rocket { float sx, sy, tx, ty; int t, dur; bool santa; };
 +enum SantaState { S_WAIT, S_LAUGH, S_FLY_LEFT, S_FLY_RIGHT, S_CRASH, S_GONE };
 +struct Santa { int state = S_WAIT, timer = 4000, row = 0, drop = 0; float x = 0, y = 0, cx = 0, cy = 0; };
@@ -712,12 +732,14 @@ index 0000000..822b3f9
 +std::vector<Gift_> gGifts;
 +std::vector<Ball> gBalls;
 +std::vector<Launcher> gLaunchers;
++std::vector<Chute> gChutes;
++int gBlockedTimer = 0, gBlockedX = 0, gBlockedY = 0;
 +std::vector<Rocket> gRockets;
 +std::map<unsigned int, int> gFrozen;      // plant id -> ticks left
 +std::map<unsigned int, int> gWalkers;     // zombie id -> 1 Santa on foot, 2 reindeer
 +Santa gSanta;
 +int gStock[2] = { 3, 3 };
-+int gClock = 0, gCardWait = 0, gAim = 0;  // aim: 1 freeze, 2 hypnosis, 3 buying firework, 4 aiming it
++int gClock = 0, gAim = 0;  // aim: 1 freeze, 2 hypnosis, 4 aiming the firework
 +unsigned int gAiming = 0;
 +bool gBagOpen = false;
 +int gBagPage = 0;
@@ -726,6 +748,22 @@ index 0000000..822b3f9
 +constexpr int PER_PAGE = 5;
 +constexpr int ITEM_COUNT = 2;          // add new backpack items here
 +constexpr int LAND = 65;               // ticks from the click to the break
++
++// one file, two tones: normal when taking an item, lower when putting it back
++void Select(LawnApp* theApp, bool thePutBack)
++{
++	const intptr_t anId = theApp->mSoundManager->LoadSound("mods/fest/bag_select");
++	if (anId < 0)
++	{
++		theApp->PlaySample(SOUND_TAP);
++		return;
++	}
++	if (SoundInstance* anInstance = theApp->mSoundManager->GetSoundInstance(anId))
++	{
++		anInstance->AdjustPitch(thePutBack ? -4.0 : 0.0);
++		anInstance->Play(false, true);
++	}
++}
 +
 +// plays mods/fest/<name> if the file is there, otherwise stays quiet
 +void Play(LawnApp* theApp, const char* theName)
@@ -999,14 +1037,6 @@ index 0000000..822b3f9
 +	}
 +}
 +
-+// the card sits in the slot that 2-3 takes away from the seed choice
-+Rect CardRect(Board* b)
-+{
-+	const int i = b->mSeedBank->mNumPackets;
-+	SeedPacket& aLast = b->mSeedBank->mSeedPackets[std::max(0, i - 1)];
-+	const int aStep = i > 1 ? aLast.mX - b->mSeedBank->mSeedPackets[i - 2].mX : 51;
-+	return Rect(b->mSeedBank->mX + aLast.mX + aStep, b->mSeedBank->mY + aLast.mY, 50, 70);
-+}
 +const Rect BAG(8, 520, 64, 64);
 +Rect Slot(int i) { return Rect(82 + i * 64, 520, 58, 64); }
 +bool In(const Rect& r, int x, int y) { return x >= r.mX && x < r.mX + r.mWidth && y >= r.mY && y < r.mY + r.mHeight; }
@@ -1020,7 +1050,9 @@ index 0000000..822b3f9
 +	gFrozen.clear(); gWalkers.clear();
 +	gSanta = Santa();
 +	gStock[0] = gStock[1] = 3;
-+	gClock = gCardWait = gAim = 0;
++	gClock = gAim = 0;
++	gChutes.clear();
++	gBlockedTimer = 0;
 +	gBagOpen = false;
 +}
 +
@@ -1065,8 +1097,14 @@ index 0000000..822b3f9
 +	if (b->mApp->mGameScene != GameScenes::SCENE_PLAYING || b->mPaused)
 +		return;
 +	gClock++;
-+	if (gCardWait > 0)
-+		gCardWait--;
++	if (Level(b) && b->mSeedBank->mNumPackets > 0)
++	{
++		bool aHave = false;
++		for (int i = 0; i < b->mSeedBank->mNumPackets; i++)
++			aHave |= b->mSeedBank->mSeedPackets[i].mPacketType == SeedType::SEED_LEFTPEATER;
++		if (!aHave)
++			b->mSeedBank->mSeedPackets[0].SetPacketType(SeedType::SEED_LEFTPEATER);
++	}
 +	for (auto it = gFrozen.begin(); it != gFrozen.end();)
 +		it = --it->second <= 0 ? gFrozen.erase(it) : std::next(it);
 +	for (Spark& s : gSparks)
@@ -1085,7 +1123,7 @@ index 0000000..822b3f9
 +		if (p.age == LAND)
 +		{
 +			LandPotion(b, p);
-+			Play(b->mApp, "mods/fest/potion_break");
++			Play(b->mApp, p.kind == 0 ? "mods/fest/potion_break_freeze" : "mods/fest/potion_break_hypno");
 +		}
 +		if (p.kind == 1 && p.age >= 140 && p.age <= 380 && (p.age - 140) % 80 == 0)
 +			RaiseAlly(b, p, (p.age - 140) / 80);
@@ -1094,10 +1132,25 @@ index 0000000..822b3f9
 +
 +	for (Launcher& l : gLaunchers)
 +	{
-+		if (l.reload > 0)
-+			l.reload--;
-+		l.recoil *= 0.93f;
++		Plant* aPlant = PlantById(b, l.plant);
++		if (aPlant == nullptr)
++			continue;
++		if (l.reload > 0 && --l.reload == LANDED)
++		{
++			// the new rocket touches down; its parachute drops beside it
++			gChutes.push_back({ aPlant->mX + 34.0f, aPlant->mY - 18.0f, 0 });
++			Burst(aPlant->mX + 40.0f, aPlant->mY + 55.0f, Color(230, 220, 190), 40, 3.0f, 40);
++			b->mApp->PlayFoley(FoleyType::FOLEY_PLANT);
++		}
++		l.slide *= 0.94f;
++		if (l.kick > 0)
++			l.kick--;
 +	}
++	for (Chute& c : gChutes)
++		c.age++;
++	std::erase_if(gChutes, [](const Chute& c) { return c.age >= 170; });
++	if (gBlockedTimer > 0)
++		gBlockedTimer--;
 +	std::erase_if(gLaunchers, [b](const Launcher& l) { return PlantById(b, l.plant) == nullptr; });
 +
 +	for (size_t i = 0; i < gRockets.size();)
@@ -1141,9 +1194,10 @@ index 0000000..822b3f9
 +	if (In(BAG, x, y))
 +	{
 +		// clicking the backpack with a potion in hand puts it back
-+		gBagOpen = gAim == 1 || gAim == 2 ? true : !gBagOpen;
++		const bool aPutBack = gAim == 1 || gAim == 2;
++		gBagOpen = aPutBack ? true : !gBagOpen;
 +		gAim = 0;
-+		b->mApp->PlaySample(SOUND_TAP);
++		Select(b->mApp, aPutBack || !gBagOpen);
 +		return true;
 +	}
 +	if (gBagOpen && Level(b))
@@ -1160,23 +1214,19 @@ index 0000000..822b3f9
 +			if (i < ITEM_COUNT && In(Slot(k), x, y))
 +			{
 +				if (gAim == i + 1)
++				{
 +					gAim = 0;             // same slot again: put it back
++					Select(b->mApp, true);
++				}
 +				else if (gStock[i] > 0)
++				{
 +					gAim = i + 1;
-+				b->mApp->PlaySample(SOUND_TAP);
++					Select(b->mApp, false);
++				}
 +				return true;
 +			}
 +		}
 +	}
-+	if (Level(b) && In(CardRect(b), x, y))
-+	{
-+		if (gCardWait == 0 && b->CanTakeSunMoney(FIREWORK_COST))
-+			gAim = 3;
-+		else
-+			b->mApp->PlaySample(SOUND_BUZZER);
-+		return true;
-+	}
-+
 +	const int col = b->PlantingPixelToGridX(x, y, SeedType::SEED_WALLNUT), row = b->PlantingPixelToGridY(x, y, SeedType::SEED_WALLNUT);
 +	if (gAim == 1 || gAim == 2)
 +	{
@@ -1189,19 +1239,6 @@ index 0000000..822b3f9
 +		gBagOpen = false;
 +		return true;
 +	}
-+	if (gAim == 3)
-+	{
-+		if (col >= 0 && row >= 0 && b->CanPlantAt(col, row, SeedType::SEED_WALLNUT) == PlantingReason::PLANTING_OK && b->TakeSunMoney(FIREWORK_COST))
-+		{
-+			Plant* p = b->AddPlant(col, row, SeedType::SEED_WALLNUT, SeedType::SEED_NONE);
-+			p->mPlantHealth = p->mPlantMaxHealth = 300;
-+			gLaunchers.push_back({ static_cast<unsigned int>(b->mPlants.DataArrayGetID(p)), FIREWORK_SHOT_WAIT, 0.0f });
-+			gCardWait = FIREWORK_BUY_WAIT;
-+			b->mApp->PlayFoley(FoleyType::FOLEY_PLANT);
-+		}
-+		gAim = 0;
-+		return true;
-+	}
 +	if (gAim == 4)
 +	{
 +		gAim = 0;
@@ -1209,25 +1246,22 @@ index 0000000..822b3f9
 +		if (p == nullptr)
 +			return true;
 +		const int aBack = p->mPlantCol - 1;
-+		// the recoil needs an empty cell behind
-+		if (aBack < 0 || TopPlant(b, aBack, p->mRow) != nullptr)
-+		{
-+			b->mApp->PlaySample(SOUND_BUZZER);
-+			return true;
-+		}
 +		const float sx = p->mX + 50.0f, sy = p->mY + 20.0f;
 +		const bool aSanta = (gSanta.state == S_FLY_LEFT || gSanta.state == S_FLY_RIGHT) && std::fabs(x - gSanta.x) < 130.0f && std::fabs(y - gSanta.y) < 80.0f;
-+		gRockets.push_back({ sx, sy, static_cast<float>(x), static_cast<float>(y), 0, 90, aSanta });
++		gRockets.push_back({ sx, sy, static_cast<float>(x), static_cast<float>(y), 0, 100, aSanta });
 +		for (Launcher& l : gLaunchers)
 +			if (l.plant == gAiming)
 +			{
 +				l.reload = FIREWORK_SHOT_WAIT;
-+				l.recoil = 80.0f;
++				l.slide = 80.0f;   // the wooden stand slides back one cell
++				l.kick = 40;
 +			}
 +		p->mPlantCol = aBack;
 +		p->mX = b->GridToPixelX(aBack, p->mRow);
 +		p->mY = b->GridToPixelY(aBack, p->mRow);
-+		Burst(sx - 45.0f, sy + 20.0f, Color(255, 150, 50), 60, 4.0f, 40);
++		Burst(sx - 45.0f, sy + 20.0f, Color(255, 150, 50), 140, 8.0f, 45);
++		Burst(sx - 30.0f, sy + 40.0f, Color(200, 195, 190), 90, 3.5f, 90);
++		b->ShakeBoard(5, -4);
 +		Sound(b->mApp, "mods/fest/launch", SOUND_BALLOON_POP);
 +		return true;
 +	}
@@ -1237,6 +1271,15 @@ index 0000000..822b3f9
 +			Plant* p = PlantById(b, l.plant);
 +			if (p && p->mPlantCol == col && p->mRow == row && l.reload == 0 && b->mCursorObject->mCursorType == CursorType::CURSOR_TYPE_NORMAL)
 +			{
++				// show straight away when the recoil has no room
++				if (col == 0 || TopPlant(b, col - 1, row) != nullptr)
++				{
++					gBlockedTimer = 100;
++					gBlockedX = b->GridToPixelX(std::max(0, col - 1), row) + 40;
++					gBlockedY = b->GridToPixelY(std::max(0, col - 1), row) + 45;
++					b->mApp->PlaySample(SOUND_BUZZER);
++					return true;
++				}
 +				gAim = 4;
 +				gAiming = l.plant;
 +				return true;
@@ -1254,29 +1297,118 @@ index 0000000..822b3f9
 +	{
 +		if (l.plant != anId)
 +			continue;
-+		Image* anImage = Art(p->mBoard, std::format("rocket_{}", (gClock / 10) % 12));
-+		if (anImage == nullptr)
-+			return false;
-+		const int x = static_cast<int>(l.recoil) - 8, y = 80 - anImage->GetHeight();
-+		g->DrawImage(anImage, x, y);
++		Board* b = p->mBoard;
++		Image* aStand = Art(b, "frame");
++		Image* aRocket = nullptr;
++		float aDropY = 0.0f, aDropX = 0.0f;
++		bool aChute = false;
 +		if (l.reload == 0)
++			aRocket = Art(b, std::format("idle_{}", ((gClock + anId * 37) / 9) % 48));
++		else if (l.reload <= DESCENT)
 +		{
-+			for (int i = 0; i < 9; i++)
++			// comes down from beyond the screen on a parachute, then opens its eyes
++			const float q = std::clamp((DESCENT - l.reload) / static_cast<float>(DESCENT - LANDED), 0.0f, 1.0f);
++			aRocket = Art(b, l.reload > 34 ? "sleep" : l.reload > 16 ? "half" : "open");
++			aDropY = -(p->mY + 140.0f) * (1.0f - q) * (1.0f - q * 0.3f);
++			aDropX = std::sin(q * 11.0f) * 16.0f * (1.0f - q);
++			aChute = l.reload > LANDED;
++		}
++		if (aStand == nullptr)
++			return false;
++
++		const int aJolt = l.kick > 0 ? static_cast<int>(std::sin(l.kick * 1.4f) * l.kick * 0.2f) : 0;
++		const int x = static_cast<int>(l.slide) - 8 + aJolt, y = 82 - aStand->GetHeight();
++		auto Picture = [&](Graphics* theG) {
++			if (aRocket)
 +			{
-+				const float a = i * PI2 / 9 + gClock * 0.08f, r = 5.0f + (gClock + i * 7) % 11;
-+				Dot(g, x + 8 + std::cos(a) * r, y + anImage->GetHeight() * 0.52f + std::sin(a) * r, 3.0f, Color(255, 190 + i * 7, 60, 230));
++				if (aChute)
++					if (Image* aCloth = Art(b, "chute"))
++						theG->DrawImage(aCloth, x + 14 + static_cast<int>(aDropX), y + static_cast<int>(aDropY) - 46);
++				theG->DrawImage(aRocket, x + static_cast<int>(aDropX), y + static_cast<int>(aDropY));
 +			}
-+		}
-+		else
++			theG->DrawImage(aStand, x, y);
++		};
++		Picture(g);
++		if (p->mEatenFlashCountdown > 0)   // same white blink every other plant gets when bitten
 +		{
-+			g->SetColor(Color(0, 0, 0, 150));
-+			g->FillRect(12, 80, 60, 6);
-+			g->SetColor(Color(255, 190, 60));
-+			g->FillRect(13, 81, 58 * (FIREWORK_SHOT_WAIT - l.reload) / FIREWORK_SHOT_WAIT, 4);
++			g->SetDrawMode(Graphics::DRAWMODE_ADDITIVE);
++			g->SetColorizeImages(true);
++			g->SetColor(Color(255, 255, 255, std::min(255, p->mEatenFlashCountdown * 8)));
++			Picture(g);
++			g->SetColorizeImages(false);
++			g->SetDrawMode(Graphics::DRAWMODE_NORMAL);
 +		}
++		if (l.reload == 0)   // the fuse hisses, ready to go
++			for (int i = 0; i < 12; i++)
++			{
++				const float a = i * PI2 / 12 + gClock * 0.09f, r = 3.0f + (gClock + i * 11) % 13;
++				Dot(g, x + 7 + std::cos(a) * r, y + 47 + std::sin(a) * r, 2.5f, Color(255, 180 + i * 6, 60, 235 - static_cast<int>(r) * 10));
++			}
 +		return true;
 +	}
 +	return false;
++}
++
++bool Fest::IsFireSeed(SeedType theSeedType)
++{
++	return theSeedType == SeedType::SEED_LEFTPEATER && gLawnApp && gLawnApp->mBoard && Level(gLawnApp->mBoard);
++}
++
++void Fest::Register(Plant* p)
++{
++	p->mPlantHealth = p->mPlantMaxHealth = 300;
++	gLaunchers.push_back({ static_cast<unsigned int>(p->mBoard->mPlants.DataArrayGetID(p)), 0, 0.0f, 0 });   // loaded at once
++}
++
++void Fest::DrawSeed(Graphics* g, float thePosX, float thePosY)
++{
++	Board* b = gLawnApp->mBoard;
++	Image* aStand = Art(b, "frame");
++	Image* aRocket = Art(b, "idle_0");
++	if (aStand == nullptr || aRocket == nullptr)
++		return;
++	const int w = static_cast<int>(aStand->GetWidth() * 0.86f * g->mScaleX), h = static_cast<int>(aStand->GetHeight() * 0.86f * g->mScaleY);
++	const Rect aDest(static_cast<int>(thePosX), static_cast<int>(thePosY + 8.0f * g->mScaleY), w, h);
++	const Rect aSrc(0, 0, aStand->GetWidth(), aStand->GetHeight());
++	g->DrawImage(aRocket, aDest, aSrc);
++	g->DrawImage(aStand, aDest, aSrc);
++}
++
++void Fest::DrawGround(Graphics* g, Board* b)
++{
++	if (b->mApp->mGameScene != GameScenes::SCENE_PLAYING)
++		return;
++	for (const Potion& p : gPotions)
++	{
++		if (p.age < LAND)
++			continue;
++		const float x = CellX(b, p.col, p.row), y = CellY(b, p.col, p.row);
++		const int t = p.age - LAND;
++		Image* aRing = nullptr;
++		float anAlpha = 1.0f;
++		if (p.kind == 0)
++		{
++			// 8 frames appear, 8 breathe, 8 dissolve
++			const int aLeft = 280 - p.age;
++			const int aFrame = t < 40 ? t / 5 : aLeft < 48 ? 16 + (47 - aLeft) / 6 : 8 + (t / 7) % 8;
++			aRing = Art(b, std::format("fz_{}", std::clamp(aFrame, 0, 23)));
++		}
++		else
++		{
++			aRing = Art(b, std::format("hy_{}", (t / 5) % 20));
++			anAlpha = std::min(1.0f, std::min(t / 25.0f, (470 - p.age) / 70.0f));
++		}
++		if (aRing)
++		{
++			const float aGrow = p.kind == 1 ? 0.6f + 0.4f * std::min(1.0f, t / 25.0f) : 1.0f;
++			const int w = static_cast<int>(aRing->GetWidth() * aGrow), h = static_cast<int>(aRing->GetHeight() * aGrow);
++			g->SetColorizeImages(true);
++			g->SetColor(Color(255, 255, 255, std::clamp(static_cast<int>(255 * anAlpha), 0, 255)));
++			g->DrawImage(aRing, Rect(static_cast<int>(x) - w / 2, static_cast<int>(y) - h / 2, w, h), Rect(0, 0, aRing->GetWidth(), aRing->GetHeight()));
++			g->SetColorizeImages(false);
++		}
++	}
++
 +}
 +
 +bool Fest::DrawZombie(Graphics* g, Zombie* z)
@@ -1325,31 +1457,6 @@ index 0000000..822b3f9
 +				const int w = static_cast<int>(anImage->GetWidth() * (0.4f + 0.6f * aPop));
 +				g->DrawImage(anImage, Rect(static_cast<int>(px) - w / 2, static_cast<int>(py) - w / 2, w, w), Rect(0, 0, anImage->GetWidth(), anImage->GetHeight()));
 +			}
-+			continue;
-+		}
-+		const int t = p.age - LAND;
-+		Image* aRing = nullptr;
-+		float anAlpha = 1.0f;
-+		if (p.kind == 0)
-+		{
-+			// 8 frames appear, 8 breathe, 8 dissolve
-+			const int aLeft = 280 - p.age;
-+			const int aFrame = t < 40 ? t / 5 : aLeft < 48 ? 16 + (47 - aLeft) / 6 : 8 + (t / 7) % 8;
-+			aRing = Art(b, std::format("fz_{}", std::clamp(aFrame, 0, 23)));
-+		}
-+		else
-+		{
-+			aRing = Art(b, std::format("hy_{}", (t / 5) % 20));
-+			anAlpha = std::min(1.0f, std::min(t / 25.0f, (470 - p.age) / 70.0f));
-+		}
-+		if (aRing)
-+		{
-+			const float aGrow = p.kind == 1 ? 0.6f + 0.4f * std::min(1.0f, t / 25.0f) : 1.0f;
-+			const int w = static_cast<int>(aRing->GetWidth() * aGrow), h = static_cast<int>(aRing->GetHeight() * aGrow);
-+			g->SetColorizeImages(true);
-+			g->SetColor(Color(255, 255, 255, std::clamp(static_cast<int>(255 * anAlpha), 0, 255)));
-+			g->DrawImage(aRing, Rect(static_cast<int>(x) - w / 2, static_cast<int>(y) - h / 2, w, h), Rect(0, 0, aRing->GetWidth(), aRing->GetHeight()));
-+			g->SetColorizeImages(false);
 +		}
 +	}
 +
@@ -1429,46 +1536,48 @@ index 0000000..822b3f9
 +		if (Image* aPotion = Art(b, gAim == 1 ? "freeze" : "hypno"))
 +			g->DrawImage(aPotion, b->mApp->mWidgetManager->mLastMouseX - aPotion->GetWidth() / 2, b->mApp->mWidgetManager->mLastMouseY - aPotion->GetHeight() / 2);
 +
-+	if (Level(b))
-+	{
-+		const Rect r = CardRect(b);
-+		g->SetColor(Color(225, 205, 150));
-+		g->FillRect(r);
-+		g->SetColor(Color(90, 60, 30));
-+		g->DrawRect(r);
-+		if (Image* anImage = Art(b, "rocket_0"))
-+			g->DrawImage(anImage, Rect(r.mX + 2, r.mY + 6, 46, 46 * anImage->GetHeight() / anImage->GetWidth()), Rect(0, 0, anImage->GetWidth(), anImage->GetHeight()));
-+		g->SetFont(FONT_BRIANNETOD12);
-+		g->SetColor(Color(0, 0, 0));
-+		g->DrawString(std::format("{}", FIREWORK_COST), r.mX + 12, r.mY + 66);
-+		if (gCardWait > 0)
++	// parachutes that have landed: lie down beside the stand and fade out
++	for (const Chute& c : gChutes)
++		if (Image* aCloth = Art(b, "chute"))
 +		{
-+			g->SetColor(Color(0, 0, 0, 150));
-+			g->FillRect(r.mX, r.mY, r.mWidth, r.mHeight * gCardWait / FIREWORK_BUY_WAIT);
++			const float q = std::min(1.0f, c.age / 45.0f);
++			const int w = static_cast<int>(aCloth->GetWidth() * (1.0f + 0.35f * q)), h = static_cast<int>(aCloth->GetHeight() * (1.0f - 0.62f * q));
++			g->SetColorizeImages(true);
++			g->SetColor(Color(255, 255, 255, c.age < 80 ? 255 : 255 * (170 - c.age) / 90));
++			g->DrawImage(aCloth, Rect(static_cast<int>(c.x + 38 * q) - w / 2 + 20, static_cast<int>(c.y + 96 * q * q) - h / 2 + 10, w, h),
++				Rect(0, 0, aCloth->GetWidth(), aCloth->GetHeight()));
++			g->SetColorizeImages(false);
 +		}
-+		else if (!b->CanTakeSunMoney(FIREWORK_COST))
++	if (gBlockedTimer > 0 && (gBlockedTimer / 12) % 2 == 0)   // red cross: this cell must be free
++	{
++		g->SetColor(Color(255, 40, 30, 230));
++		for (int w = -4; w <= 4; w++)
 +		{
-+			g->SetColor(Color(0, 0, 0, 100));
-+			g->FillRect(r);
++			g->DrawLine(gBlockedX - 24 + w, gBlockedY - 24, gBlockedX + 24 + w, gBlockedY + 24);
++			g->DrawLine(gBlockedX + 24 + w, gBlockedY - 24, gBlockedX - 24 + w, gBlockedY + 24);
 +		}
 +	}
-+	// only the firework needs a crosshair; a potion in hand is just the bottle
-+	if (gAim == 3 || gAim == 4)
++	if (gAim == 4)
 +	{
 +		const int x = b->mApp->mWidgetManager->mLastMouseX, y = b->mApp->mWidgetManager->mLastMouseY;
-+		for (int i = 0; i < 24; i++)
++		if (Image* aTarget = IMAGE_COBCANNON_TARGET)
 +		{
-+			const float a = i * PI2 / 24 + gClock * 0.05f;
-+			Dot(g, x + std::cos(a) * 30, y + std::sin(a) * 30, 3.0f, gAim == 4 ? Color(255, 90, 60, 230) : Color(255, 240, 120, 230));
++			const int aW = aTarget->GetCelWidth(), aH = aTarget->GetCelHeight();
++			const float aPulse = 1.0f + 0.08f * std::sin(gClock * 0.12f);
++			const int w = static_cast<int>(aW * aPulse), h = static_cast<int>(aH * aPulse);
++			g->SetColorizeImages(true);
++			g->SetColor(Color(255, 70, 60, 255));
++			g->DrawImage(aTarget, Rect(x - w / 2, y - h / 2, w, h), Rect(0, 0, aW, aH));
++			g->SetColorizeImages(false);
 +		}
 +	}
 +}
 diff --git a/src/Lawn/Fest.h b/src/Lawn/Fest.h
 new file mode 100644
-index 0000000..ebc7063
+index 0000000..df61a5f
 --- /dev/null
 +++ b/src/Lawn/Fest.h
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,27 @@
 +// Level 2-3 extras: backpack potions, the firework plant and the Santa zombie.
 +#ifndef __FEST_H__
 +#define __FEST_H__
@@ -1476,6 +1585,7 @@ index 0000000..ebc7063
 +class Board;
 +class Plant;
 +class Zombie;
++enum SeedType : int;
 +namespace Sexy { class Graphics; }
 +
 +namespace Fest
@@ -1488,6 +1598,10 @@ index 0000000..ebc7063
 +	bool	DrawPlant(Sexy::Graphics* g, Plant* thePlant);
 +	bool	DrawZombie(Sexy::Graphics* g, Zombie* theZombie);
 +	bool	IsFrozen(const Plant* thePlant);
++	bool	IsFireSeed(SeedType theSeedType);        // the firework's locked packet on 2-3
++	void	Register(Plant* thePlant);
++	void	DrawSeed(Sexy::Graphics* g, float thePosX, float thePosY);
++	void	DrawGround(Sexy::Graphics* g, Board* theBoard);
 +}
 +
 +#endif
@@ -14123,7 +14237,7 @@ index 0000000..57f98fa
 +
 +#endif
 diff --git a/src/Lawn/Plant.cpp b/src/Lawn/Plant.cpp
-index ad49211..eff8cd0 100644
+index ad49211..1574c5d 100644
 --- a/src/Lawn/Plant.cpp
 +++ b/src/Lawn/Plant.cpp
 @@ -21,6 +21,9 @@
@@ -14241,7 +14355,19 @@ index ad49211..eff8cd0 100644
  	float aOffsetX = 0.0f;
  	float aOffsetY = PlantDrawHeightOffset(mBoard, this, mSeedType, mPlantCol, mRow);
  	if (Plant::IsFlying(mSeedType) && mSquished)
-@@ -4678,6 +4717,7 @@ void Plant::Fire(Zombie* theTargetZombie, int theRow, PlantWeapon thePlantWeapon
+@@ -4099,6 +4138,11 @@ void Plant::Draw(Graphics* g)
+ 
+ void Plant::DrawSeedType(Graphics* g, SeedType theSeedType, SeedType theImitaterType, DrawVariation theDrawVariation, float thePosX, float thePosY)
+ {
++	if (Fest::IsFireSeed(theSeedType))
++	{
++		Fest::DrawSeed(g, thePosX, thePosY);
++		return;
++	}
+ 	Graphics aSeedG(*g);
+ 	int aCelRow = 0;
+ 	int aCelCol = 2;
+@@ -4678,6 +4722,7 @@ void Plant::Fire(Zombie* theTargetZombie, int theRow, PlantWeapon thePlantWeapon
  
  	Projectile* aProjectile = mBoard->AddProjectile(aOriginX, aOriginY, mRenderOrder - 1, theRow, aProjectileType);
  	aProjectile->mDamageRangeFlags = GetDamageRangeFlags(thePlantWeapon);
@@ -14249,6 +14375,42 @@ index ad49211..eff8cd0 100644
  
  	if (mSeedType == SeedType::SEED_CABBAGEPULT || mSeedType == SeedType::SEED_KERNELPULT ||
  		mSeedType == SeedType::SEED_MELONPULT || mSeedType == SeedType::SEED_WINTERMELON)
+@@ -4974,6 +5019,8 @@ const PlantDefinition& GetPlantDefinition(SeedType theSeedType)
+ 
+ int Plant::GetCost(SeedType theSeedType, SeedType theImitaterType)
+ {
++	if (Fest::IsFireSeed(theSeedType))
++		return 175;
+ 	if (gLawnApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_BEGHOULED || gLawnApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_BEGHOULED_TWIST)
+ 	{
+ 		if (theSeedType == SeedType::SEED_REPEATER)
+@@ -5037,6 +5084,8 @@ int Plant::GetCost(SeedType theSeedType, SeedType theImitaterType)
+ 
+ std::string Plant::GetNameString(SeedType theSeedType, SeedType theImitaterType)
+ {
++	if (Fest::IsFireSeed(theSeedType))
++		return "Firework";
+ 	const PlantDefinition& aPlantDef = GetPlantDefinition(theSeedType);
+ 	std::string aName = std::format("[{}]", aPlantDef.mPlantName);
+ 	std::string aTranslatedName(PvzpStringTranslate(aName));
+@@ -5054,6 +5103,8 @@ std::string Plant::GetNameString(SeedType theSeedType, SeedType theImitaterType)
+ 
+ std::string Plant::GetToolTip(SeedType theSeedType)
+ {
++	if (Fest::IsFireSeed(theSeedType))
++		return "Click it, then the target";
+ 	const PlantDefinition& aPlantDef = GetPlantDefinition(theSeedType);
+ 	std::string aToolTip = std::format("[{}_TOOLTIP]", aPlantDef.mPlantName);
+ 	return std::string(PvzpStringTranslate(aToolTip));
+@@ -5061,6 +5112,8 @@ std::string Plant::GetToolTip(SeedType theSeedType)
+ 
+ int Plant::GetRefreshTime(SeedType theSeedType, SeedType theImitaterType)
+ {
++	if (Fest::IsFireSeed(theSeedType))
++		return 3000;
+ 	if (Challenge::IsZombieSeedType(theSeedType))
+ 	{
+ 		return 0;
 diff --git a/src/Lawn/Plant.h b/src/Lawn/Plant.h
 index a6afb40..cea249d 100644
 --- a/src/Lawn/Plant.h
@@ -14715,10 +14877,10 @@ index bc65124..a2b1c39 100644
  public:
  	Projectile();
 diff --git a/src/Lawn/SeedPacket.cpp b/src/Lawn/SeedPacket.cpp
-index e660b56..c53acf1 100644
+index e660b56..caab292 100644
 --- a/src/Lawn/SeedPacket.cpp
 +++ b/src/Lawn/SeedPacket.cpp
-@@ -21,6 +21,7 @@
+@@ -21,10 +21,12 @@
  
  #include <format>
  #include <iterator>
@@ -14726,7 +14888,21 @@ index e660b56..c53acf1 100644
  #include "Board.h"
  #include "Cutscene.h"
  #include "Challenge.h"
-@@ -876,6 +877,11 @@ void SeedPacket::MouseDown([[maybe_unused]] int x, [[maybe_unused]] int y, [[may
+ #include "SeedPacket.h"
++#include "Fest.h"
+ #include "../LawnApp.h"
+ #include "CursorObject.h"
+ #include "../Resources.h"
+@@ -686,6 +688,8 @@ void SeedPacket::Draw(Graphics* g)
+ 
+ 		DrawSeedPacket(g, mOffsetX, 0.0f, mPacketType, mImitaterType, aPercentDark, aGrayness, aDrawCost, true);
+ 	}
++	if (Fest::IsFireSeed(mPacketType) && IMAGE_LOCK)   // cannot be removed, like a story plant
++		g->DrawImage(IMAGE_LOCK, Rect(30, -4, 22, 22), Rect(0, 0, IMAGE_LOCK->GetWidth(), IMAGE_LOCK->GetHeight()));
+ }
+ 
+ bool SeedPacket::CanPickUp()
+@@ -876,6 +880,11 @@ void SeedPacket::MouseDown([[maybe_unused]] int x, [[maybe_unused]] int y, [[may
  
  void SeedPacket::WasPlanted()
  {
@@ -14738,7 +14914,7 @@ index e660b56..c53acf1 100644
  	PVZP_ASSERT(mPacketType != SeedType::SEED_NONE);
  
  	if (mBoard->HasConveyorBeltSeedBank())
-@@ -973,6 +979,7 @@ void SeedBank::Draw(Graphics* g)
+@@ -973,6 +982,7 @@ void SeedBank::Draw(Graphics* g)
  	}
  
  	g->ClearClipRect();
@@ -14746,7 +14922,7 @@ index e660b56..c53acf1 100644
  	if (mApp->IsSlotMachineLevel() && mY > -IMAGE_SEEDBANK->GetHeight())
  	{
  		g->DrawImage(IMAGE_SLOTMACHINE_OVERLAY, 189, -2);
-@@ -1124,7 +1131,7 @@ void SeedPacket::SetPacketType(SeedType theSeedType, SeedType theImitaterType)
+@@ -1124,7 +1134,7 @@ void SeedPacket::SetPacketType(SeedType theSeedType, SeedType theImitaterType)
  		aUseSeedType = theImitaterType;
  	}
  
@@ -16387,6 +16563,93 @@ index 0000000..2920b83
 +};
 +
 +#endif
+diff --git a/src/Lawn/Widget/SeedChooserScreen.cpp b/src/Lawn/Widget/SeedChooserScreen.cpp
+index 283777d..4b383e5 100644
+--- a/src/Lawn/Widget/SeedChooserScreen.cpp
++++ b/src/Lawn/Widget/SeedChooserScreen.cpp
+@@ -33,6 +33,7 @@
+ #include "../../Lawn/Plant.h"
+ #include "../ToolTipWidget.h"
+ #include "SeedChooserScreen.h"
++#include "../Winter.h"
+ #include "../../GameConstants.h"
+ #include "../System/PlayerInfo.h"
+ #include "misc/Debug.h"
+@@ -200,6 +201,20 @@ SeedChooserScreen::SeedChooserScreen()
+ 		aStarFruit.mSeedIndexInBank = 0;
+ 		mSeedsInBank++;
+ 	}
++	if (Winter::IsLevel(mBoard))
++	{
++		ChosenSeed& aFirework = mChosenSeeds[SEED_LEFTPEATER];
++		aFirework.mSeedType = SEED_LEFTPEATER;
++		aFirework.mImitaterType = SEED_NONE;
++		aFirework.mX = aFirework.mStartX = aFirework.mEndX = mBoard->GetSeedPacketPositionX(0);
++		aFirework.mY = aFirework.mStartY = aFirework.mEndY = 8;
++		aFirework.mSeedState = SEED_IN_BANK;
++		aFirework.mSeedIndexInBank = 0;
++		aFirework.mCrazyDavePicked = true;
++		mSeedsInBank++;
++	}
++	else
++		mChosenSeeds[SEED_LEFTPEATER].mSeedState = SEED_PACKET_HIDDEN;
+ 	if (mApp->IsAdventureMode() && !mApp->IsFirstTimeAdventureMode())
+ 		CrazyDavePickSeeds();
+ 	UpdateImitaterButton();
+@@ -253,13 +268,14 @@ void SeedChooserScreen::CrazyDavePickSeeds()
+ 	}
+ 
+ 	MTRand aLevelRNG = MTRand(mBoard->GetLevelRandSeed());
+-	for (int i = 0; i < 3; i++)
++	const int aFirst = mSeedsInBank;   // after any locked firework
++	for (int i = 0; i < 3 && aFirst + i < mBoard->mSeedBank->mNumPackets; i++)
+ 	{
+ 		SeedType aPickedSeed = (SeedType)PickFromWeightedArrayUsingSpecialRandSeed(aSeedArray, NUM_SEEDS_IN_CHOOSER, aLevelRNG);
+ 		aSeedArray[aPickedSeed].mWeight = 0;
+ 		ChosenSeed& aChosenSeed = mChosenSeeds[aPickedSeed];
+ 
+-		int aPosX = mBoard->GetSeedPacketPositionX(i);
++		int aPosX = mBoard->GetSeedPacketPositionX(aFirst + i);
+ 		aChosenSeed.mX = aPosX;
+ 		aChosenSeed.mY = 8;
+ 		aChosenSeed.mStartX = aPosX;
+@@ -267,7 +283,7 @@ void SeedChooserScreen::CrazyDavePickSeeds()
+ 		aChosenSeed.mEndX = aPosX;
+ 		aChosenSeed.mEndY = 8;
+ 		aChosenSeed.mSeedState = SEED_IN_BANK;
+-		aChosenSeed.mSeedIndexInBank = i;
++		aChosenSeed.mSeedIndexInBank = aFirst + i;
+ 		aChosenSeed.mCrazyDavePicked = true;
+ 		mSeedsInBank++;
+ 	}
+@@ -408,6 +424,18 @@ void SeedChooserScreen::Draw(Graphics* g)
+ 		}
+ 	}
+ 
++	if (Winter::IsLevel(mBoard))
++	{
++		const ChosenSeed& aFirework = mChosenSeeds[SEED_LEFTPEATER];
++		const int x = aFirework.mX - mX, y = aFirework.mY - mY;
++		if (mBoard->mCutScene->mSeedChoosing)
++		{
++			DrawSeedPacket(g, x, y, SEED_LEFTPEATER, SEED_NONE, 0, 255, true, false);
++			if (IMAGE_LOCK)
++				g->DrawImage(IMAGE_LOCK, Rect(x + 30, y - 4, 22, 22), Rect(0, 0, IMAGE_LOCK->GetWidth(), IMAGE_LOCK->GetHeight()));
++		}
++	}
++
+ 	mImitaterButton->Draw(g);
+ 	for (SeedType aSeedType = SEED_PEASHOOTER; aSeedType < NUM_SEEDS_IN_CHOOSER; aSeedType = (SeedType)(aSeedType + 1))
+ 	{
+@@ -780,6 +808,8 @@ SeedType SeedChooserScreen::SeedHitTest(int x, int y)
+ 
+ SeedType SeedChooserScreen::FindSeedInBank(int theIndexInBank)
+ {
++	if (theIndexInBank == 0 && Winter::IsLevel(mBoard) && mChosenSeeds[SEED_LEFTPEATER].mSeedState == SEED_IN_BANK)
++		return SEED_LEFTPEATER;
+ 	for (SeedType aSeedType = SEED_PEASHOOTER; aSeedType < NUM_SEEDS_IN_CHOOSER; aSeedType = (SeedType)(aSeedType + 1))
+ 	{
+ 		if (mApp->HasSeedType(aSeedType))
 diff --git a/src/Lawn/Widget/TestPanel.cpp b/src/Lawn/Widget/TestPanel.cpp
 new file mode 100644
 index 0000000..61abad9
